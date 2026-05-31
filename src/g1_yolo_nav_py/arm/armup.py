@@ -50,9 +50,9 @@ def _pose_reach_forward():
     ]
 
 _DEFAULT_SEQUENCE = [
-    ("reach_forward",  _pose_reach_forward(),  3.0),
-    ("arms_up",        _pose_arms_up(),        3.0),
-    ("pray",           _pose_pray(),           3.0),
+    ("reach_forward",  _pose_reach_forward(),  2.0),
+    ("arms_up",        _pose_arms_up(),        1.0),
+    ("pray",           _pose_pray(),           1.0),
 ]
 
 POSE_SEQUENCE = _DEFAULT_SEQUENCE
