@@ -1273,8 +1273,11 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         """读取 arm_poses.json，不存在则返回内置默认值。"""
         config_path = self._resolve_arm_poses_path()
         try:
-            return json.loads(config_path.read_text(encoding="utf-8"))
-        except Exception:
+            data = json.loads(config_path.read_text(encoding="utf-8"))
+            print(f"[arm_poses] 读取成功: {config_path} ({len(data.get('poses',{}))}个姿态)", flush=True)
+            return data
+        except Exception as e:
+            print(f"[arm_poses] 读取失败({config_path}): {e}，使用内置默认值", flush=True)
             pass
         # 内置默认值
         return {
@@ -1310,8 +1313,9 @@ class WebPanelNode(Node, GraspStateMachineMixin):
                 return {"ok": False, "error": f"姿态 key 无效: {key}"}
             if not isinstance(p, dict) or "angles" not in p:
                 return {"ok": False, "error": f"姿态 {key} 缺少 angles"}
-            if len(p["angles"]) not in (13, 23):
-                return {"ok": False, "error": f"姿态 {key} 角度数量应为 13 或 23，实际 {len(p['angles'])}"}
+            n_angles = len(p["angles"])
+            if n_angles not in (13, 23):
+                return {"ok": False, "error": f"姿态 {key} 角度数量应为 13 或 23，实际 {n_angles}"}
         # 验证序列（所有序列，不仅是4个内置的）
         for seq_name, seq in sequences.items():
             if not isinstance(seq, list):
@@ -1328,8 +1332,10 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         try:
             config_path.parent.mkdir(parents=True, exist_ok=True)
             config_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"[arm_poses] 写入成功: {config_path}", flush=True)
             return {"ok": True}
         except Exception as e:
+            print(f"[arm_poses] 写入失败: {e}", flush=True)
             return {"ok": False, "error": str(e)}
 
     def cmd_arm_seq_run(self, sequence_name: str) -> dict:
@@ -1687,7 +1693,12 @@ def create_app(node: WebPanelNode) -> Flask:
     @app.route("/api/arm_poses", methods=["POST"])
     def api_arm_poses_set():
         data = request.get_json(force=True, silent=True) or {}
+        print(f"[arm_poses] POST 接收: poses={len(data.get('poses',{}))}个, seqs={list(data.get('sequences',{}).keys())}", flush=True)
         res = node.set_arm_poses(data)
+        if not res.get("ok"):
+            print(f"[arm_poses] 保存失败: {res.get('error')}", flush=True)
+        else:
+            print(f"[arm_poses] 保存成功: {node._resolve_arm_poses_path()}", flush=True)
         code = 200 if res.get("ok") else 400
         return jsonify(res), code
 
