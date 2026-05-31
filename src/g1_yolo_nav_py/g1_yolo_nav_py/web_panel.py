@@ -754,9 +754,19 @@ class WebPanelNode(Node, GraspStateMachineMixin):
 
     def cmd_stand_up(self) -> None:
         if self._gs_state not in (GraspState.IDLE, GraspState.MENU):
-            raise RuntimeError("请先停止当前任务")
+            self._log_error("[手动] 站起失败: 请先停止当前任务")
+            return
         self._sport.stand_up()
-        self._log_info("[手动] 站起 (STAND_UP=4)")
+        self._log_info("[手动] 站起 (STAND_UP=4)，等待 4s...")
+        time.sleep(4.0)
+        self._sport.start_mode()
+        self._log_info("[手动] 常规运控 (START=500)，等待 2s...")
+        time.sleep(2.0)
+        self._sport.walk_run()
+        self._log_info("[手动] 走跑模式 (WALK_RUN=801)，等待 1s...")
+        time.sleep(1.0)
+        self._sport.continuous_gait()
+        self._log_info("[手动] 连续步态 (CONTINUOUS_GAIT=1)，就绪")
 
     # ---- 一键执行流水线 ----
     def cmd_auto_execute(self) -> dict:
@@ -1377,7 +1387,8 @@ def create_app(node: WebPanelNode) -> Flask:
 
     @app.route("/api/cmd/stand_up", methods=["POST"])
     def cmd_stand_up():
-        return _cmd_route(node.cmd_stand_up)
+        threading.Thread(target=node.cmd_stand_up, daemon=True).start()
+        return jsonify({"ok": True})
 
     @app.route("/api/cmd/auto_execute", methods=["POST"])
     def cmd_auto_execute():

@@ -336,7 +336,9 @@ class SportClient:
         self.publish(LocoAPI.SET_FSM_ID, {"data": FSM_ID.STAND_UP})
 
     def stand_down(self) -> None:
-        """发送 SQUAT 指令（SET_FSM_ID SQUAT=2）。"""
+        """发送 SQUAT 指令（先退回 STAND_UP 再蹲下，兼容 WALK_RUN 模式）。"""
+        self.publish(LocoAPI.SET_FSM_ID, {"data": FSM_ID.STAND_UP})
+        time.sleep(2.0)
         self.publish(LocoAPI.SET_FSM_ID, {"data": FSM_ID.SQUAT})
 
     def damp(self) -> None:
