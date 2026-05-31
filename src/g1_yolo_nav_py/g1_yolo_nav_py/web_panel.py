@@ -360,6 +360,11 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         self._fps_time = time.time()
         self._image_lock = threading.Lock()
 
+        # 日志缓冲（需在其他 _log_info 调用之前初始化）
+        self._log_lock = threading.Lock()
+        self._logs = deque(maxlen=500)
+        self._log_idx = 0
+
         # 相机数据源：ROS 话题 或 直连 D455
         self._direct_camera_running = False
         self._use_direct = bool(p("use_direct_camera"))
@@ -385,12 +390,7 @@ class WebPanelNode(Node, GraspStateMachineMixin):
 
         # 姿态序列执行进程
         self._arm_seq_proc: Optional[subprocess.Popen] = None
-        self._arm_seq_name: Optional[str] = None  # "armup" / "armdown"
-
-        # 日志环形缓冲（前端轮询拉取）
-        self._log_lock = threading.Lock()
-        self._logs = deque(maxlen=500)
-        self._log_idx = 0
+        self._arm_seq_name: Optional[str] = None
 
         # 状态机 tick 定时器（10Hz）
         self._tick_timer = self.create_timer(0.1, self._tick)
