@@ -24,7 +24,6 @@ import sys
 from unitree_sdk2py.core.channel import ChannelFactoryInitialize
 from arm_common import BaseArmController, build_timeline
 
-
 def _pose_arms_up():
     """抬起姿态"""
     return [
@@ -36,12 +35,12 @@ def _pose_arms_up():
 def _pose_pray():
     """夹紧保持姿态。"""
     return [
-        -0.7,  -0.65,  0.23,  0.0,  1.2,
+        -0.7,  -0.65,  0.23,  0.0,  1.2, 
         -0.7,   0.65, -0.23,  0.0, -1.2,
          0.0,   0.0,   0.0,
     ]
 
-def _pose_reach_forward():
+def _pose_wave():
     """伸手接近目标姿态。"""
     return [
         -0.5,    0.6,   -0.25,   -0.45,   -1.2,
@@ -49,13 +48,11 @@ def _pose_reach_forward():
          0.0,     0.0,    0.0,
     ]
 
-_DEFAULT_SEQUENCE = [
-    ("reach_forward",  _pose_reach_forward(),  2.0),
-    ("arms_up",        _pose_arms_up(),        1.0),
+POSE_SEQUENCE = [
+    ("arms_up",        _pose_arms_up(),        2.0),
     ("pray",           _pose_pray(),           1.0),
+    ("pose_wave",      _pose_wave(),           2.0),
 ]
-
-POSE_SEQUENCE = _DEFAULT_SEQUENCE
 
 class GrabController(BaseArmController):
     """G1 抓取控制器 — 伸手 → 抬起 → 夹紧保持。
