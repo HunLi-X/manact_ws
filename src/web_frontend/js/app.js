@@ -1523,6 +1523,7 @@ function renderArmSequences() {
         const idx = parseInt(entry.dataset.idx);
         _armPosesData.sequences[seqName].splice(idx, 1);
         renderArmSequences();
+        renderArmPoseLib();
         saveArmPoses();
       });
     });
@@ -1752,6 +1753,7 @@ function initArmSeqAddSelects() {
       _armPosesData.sequences[seqName].push({ key, hold: 3.0 });
       sel.value = '';
       renderArmSequences();
+      renderArmPoseLib();
       saveArmPoses();
     });
   });
