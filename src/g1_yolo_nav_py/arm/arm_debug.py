@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-G1 上肢动作调试模块 (arm_debug.py)
+G1 全身关节调试模块 (arm_debug.py)
 ==========================================
 独立 DDS 进程，通过 stdin 行协议接收目标角度并平滑插值执行。
+控制全身 29 个关节（左腿6 + 右腿6 + 腰3 + 左臂7 + 右臂7）。
 
 协议（每行一个 JSON）：
-  {"angles": [13个浮点数]}  — 设置新目标角度（弧度）
+  {"angles": [29个浮点数]}  — 设置新目标角度（弧度）
   {"stop": true}                — 停止调试，平滑归零并释放 arm_sdk
 
 运行方式：
   web_panel.py 通过 subprocess.Popen 启动本脚本，
   不导入 unitree_sdk2py 到 ROS2 主进程，避免 DDS 冲突。
+  启动时自动切换 MotionSwitcher 到低层控制模式。
 
 依赖：
   pip install unitree-sdk2py numpy
@@ -31,22 +33,20 @@ from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowCmd_
 from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_, LowState_
 from unitree_sdk2py.utils.crc import CRC
 from unitree_sdk2py.utils.thread import RecurrentThread
+from unitree_sdk2py.comm.motion_switcher.motion_switcher_client import MotionSwitcherClient
 
 # 从 arm_common 导入共享常量
 from arm_common import G1JointIndex, ARM_JOINTS, JOINT_LIMITS
+from arm_common import ALL_JOINTS, ALL_KP, ALL_KD
 
-
-# ---------- 默认归零姿态 ----------
-DEFUALT_POSE = [0.0] * len(ARM_JOINTS)
+G1_NUM_MOTOR = len(ALL_JOINTS)  # 29
 
 
 class ArmDebugController:
-    """上肢调试控制器 — 50Hz 平滑插值到目标角度。"""
+    """全身关节调试控制器 — 50Hz 平滑插值到目标角度。"""
 
-    def __init__(self, control_dt: float = 0.02, kp: float = 60.0, kd: float = 1.5):
+    def __init__(self, control_dt: float = 0.02):
         self.control_dt = control_dt
-        self.kp = kp
-        self.kd = kd
 
         self._state_lock = threading.Lock()
         self.low_cmd = unitree_hg_msg_dds__LowCmd_()
@@ -56,9 +56,9 @@ class ArmDebugController:
         self.first_low_state = False
         self.done = False
 
-        # 当前角度 & 目标角度
-        self._current_angles = list(DEFUALT_POSE)
-        self._target_angles = list(DEFUALT_POSE)
+        # 当前角度 & 目标角度（29 个电机）
+        self._current_angles = [0.0] * G1_NUM_MOTOR
+        self._target_angles = [0.0] * G1_NUM_MOTOR
         self._target_event = threading.Event()
 
         # 控制线程
@@ -66,8 +66,17 @@ class ArmDebugController:
         self._running = False
         self._should_release = False
 
-    # ---- DDS 初始化 ----
+    # ---- DDS + MotionSwitcher 初始化 ----
     def init_dds(self):
+        # 切换到低层控制模式
+        ms = MotionSwitcherClient()
+        ms.SetTimeout(5.0)
+        ms.Init()
+        status, mode = ms.CheckMode()
+        print(f"[arm_debug] MotionSwitcher: status={status}, mode={mode}", file=sys.stderr)
+        ms.SelectMode(1)  # 1 = 低层控制模式
+        print("[arm_debug] MotionSwitcher: 已切换低层控制模式", file=sys.stderr)
+
         self.pub = ChannelPublisher("rt/arm_sdk", LowCmd_)
         self.pub.Init()
         self.sub = ChannelSubscriber("rt/lowstate", LowState_)
@@ -87,7 +96,7 @@ class ArmDebugController:
         with self._state_lock:
             if self.low_state is not None:
                 self._current_angles = [
-                    float(self.low_state.motor_state[j].q) for j in ARM_JOINTS
+                    float(self.low_state.motor_state[j].q) for j in ALL_JOINTS
                 ]
                 self._target_angles = list(self._current_angles)
         self._running = True
@@ -96,7 +105,7 @@ class ArmDebugController:
 
     def stop_and_zero(self):
         """平滑归零并释放 arm_sdk（通过标志安全释放，避免竞态）。"""
-        self._target_angles = list(DEFUALT_POSE)
+        self._target_angles = [0.0] * G1_NUM_MOTOR
         self._target_event.set()
         # 等待归零完成（最多 5 秒）
         _t0 = time.time()
@@ -125,7 +134,7 @@ class ArmDebugController:
             if self._should_release:
                 with self._state_lock:
                     if self.low_state is not None:
-                        for j in ARM_JOINTS:
+                        for j in ALL_JOINTS:
                             self.low_cmd.motor_cmd[j].kp = 0.0
                             self.low_cmd.motor_cmd[j].kd = 0.0
                         self.low_cmd.motor_cmd[G1JointIndex.kNotUsedJoint].q = 0
@@ -139,7 +148,7 @@ class ArmDebugController:
 
             # 平滑插值：每次循环移动剩余距离的 30%（低通效果）
             alpha = 0.3
-            for i, joint in enumerate(ARM_JOINTS):
+            for i, joint in enumerate(ALL_JOINTS):
                 cur = self._current_angles[i]
                 tgt = self._target_angles[i]
                 new_val = cur + alpha * (tgt - cur)
@@ -150,8 +159,8 @@ class ArmDebugController:
                 self.low_cmd.motor_cmd[joint].q = new_val
                 self.low_cmd.motor_cmd[joint].dq = 0.0
                 self.low_cmd.motor_cmd[joint].tau = 0.0
-                self.low_cmd.motor_cmd[joint].kp = self.kp
-                self.low_cmd.motor_cmd[joint].kd = self.kd
+                self.low_cmd.motor_cmd[joint].kp = ALL_KP[i]
+                self.low_cmd.motor_cmd[joint].kd = ALL_KD[i]
 
             # 启用 arm_sdk
             self.low_cmd.motor_cmd[G1JointIndex.kNotUsedJoint].q = 1
@@ -164,8 +173,8 @@ class ArmDebugController:
 
     def set_target(self, angles: list) -> None:
         """设置新目标角度（弧度）。"""
-        if len(angles) != len(ARM_JOINTS):
-            print(f"[arm_debug] 角度数量错误：期望 {len(ARM_JOINTS)}，收到 {len(angles)}", file=sys.stderr)
+        if len(angles) != G1_NUM_MOTOR:
+            print(f"[arm_debug] 角度数量错误：期望 {G1_NUM_MOTOR}，收到 {len(angles)}", file=sys.stderr)
             return
         self._target_angles = [float(a) for a in angles]
         self._target_event.set()

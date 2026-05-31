@@ -63,7 +63,7 @@ from g1_yolo_nav_py._dds_compat import get_venv_python, build_isolated_env
 from g1_yolo_nav_py._vis_utils import draw_detections_on_frame
 
 # 上肢调试：关节数常量（与 arm/arm_common.py 的 ARM_JOINTS 长度一致）
-_ARM_JOINT_COUNT = 13  # 左臂5 + 右臂5 + 腰3
+_ARM_JOINT_COUNT = 23  # 左腿6 + 右腿6 + 腰1 + 左臂5 + 右臂5 (23 DoF G1)
 
 
 # ======================================================================

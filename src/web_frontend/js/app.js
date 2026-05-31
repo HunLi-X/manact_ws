@@ -1181,24 +1181,35 @@ window.addEventListener('scroll', () => {
 // 上肢调试模块（分组滑块 + 预设 CRUD）
 // =====================================================================
 const ARM_JOINT_NAMES = [
-  // 左臂 5 个
-  'L-ShoulderPitch', 'L-ShoulderRoll', 'L-ShoulderYaw',
-  'L-Elbow', 'L-WristRoll',
-  // 右臂 5 个
-  'R-ShoulderPitch', 'R-ShoulderRoll', 'R-ShoulderYaw',
-  'R-Elbow', 'R-WristRoll',
-  // 腰部 3 个
-  'WaistYaw', 'WaistRoll', 'WaistPitch',
+  // 左腿 6 个 (0-5)
+  'L-HipPitch','L-HipRoll','L-HipYaw','L-Knee','L-AnklePitch','L-AnkleRoll',
+  // 右腿 6 个 (6-11)
+  'R-HipPitch','R-HipRoll','R-HipYaw','R-Knee','R-AnklePitch','R-AnkleRoll',
+  // 腰部 1 个 (12) — 23 DoF 只有 Yaw
+  'WaistYaw',
+  // 左臂 5 个 (15-19)
+  'L-ShldrPitch','L-ShldrRoll','L-ShldrYaw','L-Elbow','L-WristRoll',
+  // 右臂 5 个 (22-26)
+  'R-ShldrPitch','R-ShldrRoll','R-ShldrYaw','R-Elbow','R-WristRoll',
 ];
 const ARM_LIMITS = [
-  [-2.5, 2.5], [-1.5, 2.0], [-1.5, 1.5], [-1.5, 2.0], [-1.5, 1.5],
-  [-2.5, 2.5], [-2.0, 1.5], [-1.5, 1.5], [-1.5, 2.0], [-1.5, 1.5],
-  [-1.5, 1.5], [-0.5, 0.5], [-0.5, 0.5],
+  // 左腿 (6)
+  [-1.0,1.5],[-0.5,0.8],[-1.0,0.5],[-2.0,0.0],[-0.8,0.8],[-0.3,0.5],
+  // 右腿 (6)
+  [-1.0,1.5],[-0.8,0.5],[-0.5,1.0],[-2.0,0.0],[-0.8,0.8],[-0.5,0.3],
+  // 腰Yaw (1)
+  [-1.5,1.5],
+  // 左臂 (5)
+  [-2.5,2.5],[-1.5,2.0],[-1.5,1.5],[-1.5,2.0],[-1.5,1.5],
+  // 右臂 (5)
+  [-2.5,2.5],[-2.0,1.5],[-1.5,1.5],[-1.5,2.0],[-1.5,1.5],
 ];
 const ARM_GROUPS = [
-  { id: 'left',  name: '左臂', icon: 'chevron-left',  start: 0, count: 5 },
-  { id: 'right', name: '右臂', icon: 'chevron-right', start: 5, count: 5 },
-  { id: 'waist', name: '腰部', icon: 'rotate-cw',       start: 10, count: 3 },
+  { id: 'left-leg',   name: '左腿', icon: 'chevron-left',  start: 0, count: 6 },
+  { id: 'right-leg',  name: '右腿', icon: 'chevron-right', start: 6, count: 6 },
+  { id: 'waist',      name: '腰部', icon: 'rotate-cw',     start: 12, count: 1 },
+  { id: 'left-arm',   name: '左臂', icon: 'chevron-up',    start: 13, count: 5 },
+  { id: 'right-arm',  name: '右臂', icon: 'chevron-down',  start: 18, count: 5 },
 ];
 
 let _armDebugRunning = false;

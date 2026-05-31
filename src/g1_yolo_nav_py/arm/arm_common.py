@@ -57,6 +57,50 @@ ARM_JOINTS = [
     G1JointIndex.WaistPitch,
 ]
 
+# 左腿关节（6 个）
+LEFT_LEG_JOINTS = [
+    G1JointIndex.LeftHipPitch, G1JointIndex.LeftHipRoll,
+    G1JointIndex.LeftHipYaw,   G1JointIndex.LeftKnee,
+    G1JointIndex.LeftAnklePitch, G1JointIndex.LeftAnkleRoll,
+]
+
+# 右腿关节（6 个）
+RIGHT_LEG_JOINTS = [
+    G1JointIndex.RightHipPitch, G1JointIndex.RightHipRoll,
+    G1JointIndex.RightHipYaw,   G1JointIndex.RightKnee,
+    G1JointIndex.RightAnklePitch, G1JointIndex.RightAnkleRoll,
+]
+
+# 全身受控关节（23 DoF G1：左腿6 + 右腿6 + 腰1 + 左臂5 + 右臂5）
+ALL_JOINTS = (
+    LEFT_LEG_JOINTS + RIGHT_LEG_JOINTS +                   # 12 leg motors
+    [G1JointIndex.WaistYaw] +                               # 1 waist (23 DoF: only Yaw)
+    [G1JointIndex.LeftShoulderPitch, G1JointIndex.LeftShoulderRoll,
+     G1JointIndex.LeftShoulderYaw,   G1JointIndex.LeftElbow,
+     G1JointIndex.LeftWristRoll] +                           # 5 left arm
+    [G1JointIndex.RightShoulderPitch, G1JointIndex.RightShoulderRoll,
+     G1JointIndex.RightShoulderYaw,  G1JointIndex.RightElbow,
+     G1JointIndex.RightWristRoll]                            # 5 right arm
+)
+
+# 全身 Kp 增益（23 DoF G1）
+ALL_KP = [
+    60, 60, 60, 100, 40, 40,    # 左腿 (6)
+    60, 60, 60, 100, 40, 40,    # 右腿 (6)
+    60,                          # 腰Yaw (1)
+    40, 40, 40, 40, 40,         # 左臂 (5)
+    40, 40, 40, 40, 40,         # 右臂 (5)
+]
+
+# 全身 Kd 增益（23 DoF G1）
+ALL_KD = [
+    1, 1, 1, 2, 1, 1,     # 左腿 (6)
+    1, 1, 1, 2, 1, 1,     # 右腿 (6)
+    1,                     # 腰Yaw (1)
+    1, 1, 1, 1, 1,         # 左臂 (5)
+    1, 1, 1, 1, 1,         # 右臂 (5)
+]
+
 # 关节角度安全限位（弧度），防止超限指令损坏电机
 JOINT_LIMITS = {
     G1JointIndex.LeftShoulderPitch:  (-2.5, 2.5),
@@ -72,6 +116,20 @@ JOINT_LIMITS = {
     G1JointIndex.WaistYaw:           (-1.5, 1.5),
     G1JointIndex.WaistRoll:          (-0.5, 0.5),
     G1JointIndex.WaistPitch:         (-0.5, 0.5),
+    # 左腿
+    G1JointIndex.LeftHipPitch:       (-1.0, 1.5),
+    G1JointIndex.LeftHipRoll:        (-0.5, 0.8),
+    G1JointIndex.LeftHipYaw:         (-1.0, 0.5),
+    G1JointIndex.LeftKnee:           (-2.0, 0.0),
+    G1JointIndex.LeftAnklePitch:     (-0.8, 0.8),
+    G1JointIndex.LeftAnkleRoll:      (-0.3, 0.5),
+    # 右腿
+    G1JointIndex.RightHipPitch:      (-1.0, 1.5),
+    G1JointIndex.RightHipRoll:       (-0.8, 0.5),
+    G1JointIndex.RightHipYaw:        (-0.5, 1.0),
+    G1JointIndex.RightKnee:          (-2.0, 0.0),
+    G1JointIndex.RightAnklePitch:    (-0.8, 0.8),
+    G1JointIndex.RightAnkleRoll:     (-0.5, 0.3),
 }
 
 class BaseArmController:
