@@ -295,6 +295,14 @@
                 </div>
                 <span class="task-arrow" data-icon="chevron-right"></span>
               </button>
+              <button class="task-btn task-auto-direct" data-cmd="auto_direct">
+                <span class="task-icon" data-icon="camera"></span>
+                <div class="task-body">
+                  <div class="task-name">直连一键执行</div>
+                  <div class="task-desc">直连相机+内置YOLO 检测→对齐→靠近→抓取</div>
+                </div>
+                <span class="task-arrow" data-icon="chevron-right"></span>
+              </button>
               <button class="task-btn task-grab" data-cmd="grab">
                 <span class="task-icon" data-icon="bot"></span>
                 <div class="task-body">
@@ -980,6 +988,13 @@
                 <span class="field-label">align_depth.enable</span>
                 <label class="toggle">
                   <input type="checkbox" data-camera-key="align_depth.enable" />
+                  <span class="toggle-slider"></span>
+                </label>
+              </label>
+              <label class="field-inline field-full">
+                <span class="field-label">直连相机（pyrealsense2，重启生效）</span>
+                <label class="toggle">
+                  <input type="checkbox" data-key="use_direct_camera" />
                   <span class="toggle-slider"></span>
                 </label>
               </label>

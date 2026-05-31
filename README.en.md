@@ -35,15 +35,16 @@ English | [简体中文](README.md)
 
 Unitree G1 humanoid robot **YOLO object detection and path planning navigation** workspace. Built on ROS2 Foxy + Python, featuring real-time object detection, 3D spatial localization, and autonomous navigation.
 
-**Tech Stack**: Ubuntu 20.04 · ROS2 Foxy · Python 3.8+ · YOLOv11 · Nav2 · colcon
+**Tech Stack**: Ubuntu 20.04 · ROS2 Foxy · Python 3.8+ · YOLOv11 · pyrealsense2 · colcon
 
 **Core Capabilities**:
 
 - YOLO real-time object detection (custom trained models supported)
 - 2D detection to 3D spatial coordinate projection
 - Nav2 path planning and autonomous navigation
-- Emergency stop and speed limiting safety protection
-- **Web Control Panel**: full robot control from any browser/phone/tablet (recommended)
+- **Direct Camera Mode**: pyrealsense2 + built-in YOLO, zero external nodes
+- **One-Click Full Pipeline**: detect → align → approach → grab → backup → squat → release → stand
+- **Joint Debug**: 23 DoF sliders + pose library + sequence management (arms + legs)
 
 ---
 
@@ -68,14 +69,20 @@ ros2 run g1_yolo_nav_py web_panel
 
 Open `http://<robot_ip>:8080` from any phone/tablet/laptop on the same network.
 
+**Direct Camera Mode (bypass ROS driver, recommended):**
+```bash
+ros2 run g1_yolo_nav_py web_panel --ros-args -p use_direct_camera:=true
+# Direct D455 + built-in YOLO inference, zero external nodes
+```
+
 ### Web Panel Modules
 
 | Page | Functionality |
 |---|---|
-| 🎯 **Grasp Task** | Full pipeline: search → align → approach → grab → release. Supports "One-Click Execute" auto pipeline (YOLO detect → Yaw align → Forward approach → armup grab → Wait for release) |
+| 🎯 **Grasp Task** | Full pipeline + one-click / one-click full / direct mode |
 | 🔍 **Detection View** | YOLO video stream with realtime stats |
-| 🕹️ **Manual Control** | D-Pad (forward/back/strafe/turn) + speed slider |
-| 🦾 **Arm Debug** | 13-joint sliders + batch editor + pose library + sequences |
+| 🕹️ **Manual Control** | D-Pad + rotation + squat/stand buttons |
+| 🦾 **Arm Debug** | 23 DoF sliders + batch editor + pose library + sequences (arms+legs) |
 | 📊 **System Status** | Dashboard (FPS / detections / distance) + logs |
 | 📦 **Node Manager** | Start/stop camera / YOLO / RGBD capture |
 | ⚙️ **Settings** | 4 groups: Detection & Align / Motion & Camera / Environment / UI & Background |
@@ -120,9 +127,11 @@ g1act_ws/
 │   │   ├── launch/            # ROS2 launch files
 │   │   ├── arm/               # Arm control (subprocess, DDS isolated)
 │   │   │   ├── arm_common.py     # Joint constants + base class
-│   │   │   ├── arm_debug.py      # Arm debug subprocess (stdin JSON)
+│   │   │   ├── arm_debug.py      # Joint debug subprocess (23 DoF, stdin JSON)
 │   │   │   ├── armup.py          # Grab action
-│   │   │   └── armdown.py        # Release action
+│   │   │   ├── armdown.py        # Release action
+│   │   │   ├── leg_squat.py      # Leg squat (low-level DDS)
+│   │   │   └── leg_stand.py      # Leg stand (low-level DDS)
 │   │   └── g1_yolo_nav_py/   # Python nodes
 │   │       ├── web_panel.py      # Web panel node ★ recommended
 │   │       ├── control_panel.py  # tkinter panel (legacy)

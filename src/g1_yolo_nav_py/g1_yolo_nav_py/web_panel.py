@@ -48,8 +48,9 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from sensor_msgs.msg import Image
-from vision_msgs.msg import Detection2DArray
+from vision_msgs.msg import Detection2DArray, Detection2D, ObjectHypothesisWithPose, BoundingBox2D
 from cv_bridge import CvBridge
+from ament_index_python.packages import get_package_share_directory
 
 try:
     from flask import Flask, Response, request, jsonify, send_from_directory
@@ -325,6 +326,11 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         self.declare_parameter("stream_height", 480)
         self.declare_parameter("stream_quality", 70)  # JPEG 质量 1-100
         self.declare_parameter("stream_fps", 15.0)
+        self.declare_parameter("use_direct_camera", False)  # 直连 D455，不走 ROS
+        self.declare_parameter("yolo_model", "yolo_v11s_best.pt")  # 直连模式 YOLO 模型
+        self.declare_parameter("yolo_conf", 0.25)                 # 置信度阈值
+        self.declare_parameter("yolo_img_size", 640)              # 推理尺寸
+        self.declare_parameter("yolo_skip", 3)                    # 每 N 帧推理 1 次
 
         p = lambda n: self.get_parameter(n).value
         self._img_topic = p("image_topic")
@@ -346,12 +352,6 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         )
 
         self._bridge = CvBridge()
-        sensor_qos = QoSProfile(
-            reliability=ReliabilityPolicy.BEST_EFFORT,
-            history=HistoryPolicy.KEEP_LAST, depth=5,
-        )
-        self.create_subscription(Image, self._img_topic, self._image_cb, sensor_qos)
-
         self._raw_image: Optional[np.ndarray] = None
         self._detections: Optional[Detection2DArray] = None
         self._det_count = 0
@@ -359,6 +359,20 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         self._frame_count = 0
         self._fps_time = time.time()
         self._image_lock = threading.Lock()
+
+        # 相机数据源：ROS 话题 或 直连 D455
+        self._direct_camera_running = False
+        self._use_direct = bool(p("use_direct_camera"))
+        if self._use_direct:
+            self._log_info("[相机] 使用 pyrealsense2 直连 D455（绕过 ROS）")
+            self._direct_camera_running = True
+            threading.Thread(target=self._direct_camera_thread, daemon=True).start()
+        else:
+            sensor_qos = QoSProfile(
+                reliability=ReliabilityPolicy.BEST_EFFORT,
+                history=HistoryPolicy.KEEP_LAST, depth=5,
+            )
+            self.create_subscription(Image, self._img_topic, self._image_cb, sensor_qos)
 
         # 手动控制持续发布
         self._manual_vx = 0.0
@@ -521,6 +535,109 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         except Exception as e:
             self._log_error(f"[图像] 转换失败: {e}")
 
+    # --- 直连 D455 + 内置 YOLO 推理（绕过 ROS，零外部节点）---
+    def _init_direct_yolo(self) -> None:
+        """加载 YOLO 模型。"""
+        try:
+            from ultralytics import YOLO
+        except ImportError:
+            self._log_error("[YOLO] ultralytics 未安装: pip install ultralytics")
+            self._direct_yolo = None
+            return
+        model_rel = self.get_parameter("yolo_model").value
+        if not os.path.isabs(model_rel):
+            pkg_share = get_package_share_directory("g1_yolo_nav_py")
+            model_path = os.path.join(pkg_share, "models", model_rel)
+        else:
+            model_path = model_rel
+        self._direct_yolo = YOLO(model_path)
+        self._yolo_skip = max(1, int(self.get_parameter("yolo_skip").value))
+        self._yolo_conf = float(self.get_parameter("yolo_conf").value)
+        self._yolo_size = int(self.get_parameter("yolo_img_size").value)
+        cls = self._gs_target_class
+        name_to_id = {v: k for k, v in self._direct_yolo.names.items()}
+        self._yolo_class_ids = [int(name_to_id[cls])] if cls in name_to_id else None
+        self._yolo_frame_cnt = 0
+        self._log_info(f"[YOLO] 直连模式已加载: {model_rel} (target={cls}, skip={self._yolo_skip})")
+
+    def _direct_camera_thread(self) -> None:
+        try:
+            import pyrealsense2 as rs
+        except ImportError:
+            self._log_error("[相机] pyrealsense2 未安装: pip install pyrealsense2")
+            return
+        self._init_direct_yolo()
+        try:
+            pipe = rs.pipeline()
+            cfg = rs.config()
+            cfg.enable_stream(rs.stream.color, self._sw, self._sh, rs.format.bgr8, 30)
+            pipe.start(cfg)
+            self._log_info("[相机] 直连 D455 + YOLO 已启动")
+            while self._direct_camera_running:
+                frames = pipe.wait_for_frames(timeout_ms=1000)
+                color = frames.get_color_frame()
+                if not color:
+                    continue
+                img = np.asanyarray(color.get_data())
+                with self._image_lock:
+                    self._raw_image = img
+                    self._frame_count += 1
+                # FPS
+                now = time.time()
+                elapsed = now - self._fps_time
+                if elapsed >= 1.0:
+                    self._fps = self._frame_count / elapsed
+                    self._frame_count = 0
+                    self._fps_time = now
+                # YOLO 推理（跳帧）
+                if self._direct_yolo is not None:
+                    self._yolo_frame_cnt += 1
+                    if self._yolo_frame_cnt % self._yolo_skip == 0:
+                        self._run_yolo_inference(img)
+        except Exception as e:
+            self._log_error(f"[相机] 直连异常: {e}")
+        finally:
+            try:
+                pipe.stop()
+            except Exception:
+                pass
+
+    def _run_yolo_inference(self, img: np.ndarray) -> None:
+        """单帧 YOLO 推理，结果直接写入 self._detections（供状态机消费）。"""
+        try:
+            h, w = img.shape[:2]
+            results = self._direct_yolo(
+                img,
+                conf=self._yolo_conf,
+                classes=self._yolo_class_ids,
+                imgsz=self._yolo_size,
+                verbose=False,
+            )
+            det_array = Detection2DArray()
+            if results and len(results) > 0:
+                for box in results[0].boxes:
+                    x1, y1, x2, y2 = box.xyxy[0].tolist()
+                    cx = (x1 + x2) / 2.0 / w
+                    cy = (y1 + y2) / 2.0 / h
+                    det = Detection2D()
+                    hyp = ObjectHypothesisWithPose()
+                    hyp.id = self._direct_yolo.names[int(box.cls[0])]
+                    hyp.score = float(box.conf[0])
+                    bbox = BoundingBox2D()
+                    bbox.center.x = cx
+                    bbox.center.y = cy
+                    bbox.size_x = (x2 - x1) / w
+                    bbox.size_y = (y2 - y1) / h
+                    det.bbox = bbox
+                    det.results.append(hyp)
+                    det_array.detections.append(det)
+            self._detections = det_array
+            self._det_count = len(det_array.detections)
+            # 通知状态机
+            self._gs_on_detection(det_array)
+        except Exception as e:
+            self._log_error(f"[YOLO] 推理异常: {e}")
+
     def _gs_on_detection(self, msg: Detection2DArray) -> None:
         self._detections = msg
         self._det_count = len(msg.detections)
@@ -557,6 +674,8 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         "forward_speed":      ("approach.forward_speed",       float, "前进速度 (m/s)"),
         "arrive_bbox_ratio":  ("approach.arrive_bbox_ratio",   float, "到达 BBox 阈值（深度 fallback）"),
         "align_stable_time":  ("approach.align_stable_time",   float, "居中稳定时长 (s)"),
+        # 相机
+        "use_direct_camera": ("_use_direct", bool, "直连相机（pyrealsense2），重启生效"),
         # 流编码参数
         "stream_quality": ("_sq", int, "JPEG 质量 (1-100)"),
         # 全局参数：网络接口 + DDS 路径 + 脚本目录
@@ -824,7 +943,15 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         """启动一键抓取放下全流程：搜→对齐→靠近→抓→后退→蹲→放→站。"""
         return self._start_auto_pipeline(full_release=True)
 
-    def _start_auto_pipeline(self, full_release: bool = False) -> dict:
+    def cmd_auto_direct(self) -> dict:
+        """直连模式一键执行（抓取完成即停）。"""
+        return self._start_auto_pipeline(full_release=False, direct=True)
+
+    def cmd_auto_direct_full(self) -> dict:
+        """直连模式一键抓取放下全流程（跳过 YOLO 子进程启动）。"""
+        return self._start_auto_pipeline(full_release=True, direct=True)
+
+    def _start_auto_pipeline(self, full_release: bool = False, direct: bool = False) -> dict:
         if self._auto_pipeline_active:
             return {"ok": False, "error": "流水线正在执行中"}
         if self._gs_state not in (GraspState.IDLE, GraspState.MENU):
@@ -834,7 +961,7 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         self._auto_pipeline_step = "启动中"
         self._auto_pipeline_thread = threading.Thread(
             target=self._auto_pipeline_worker,
-            args=(full_release,),
+            args=(full_release, direct),
             daemon=True,
         )
         self._auto_pipeline_thread.start()
@@ -865,12 +992,13 @@ class WebPanelNode(Node, GraspStateMachineMixin):
             "step": self._auto_pipeline_step,
         }
 
-    def _auto_pipeline_worker(self, full_release: bool = False) -> None:
+    def _auto_pipeline_worker(self, full_release: bool = False, direct: bool = False) -> None:
         """一键执行流水线后台线程。
 
         使用 web_panel 内置的状态机（_gs_tick_working）驱动整个流程：
         YOLO检测 → 搜索旋转 → StepAligner对齐 → ForwardApproach接近 → armup抓取。
         若 full_release=True：自动执行 → 后退 → 蹲下 → armdown放下 → 站起全流程。
+        若 direct=True：跳过 YOLO 子进程启动（依赖 _use_direct 模式的内置推理）。
         """
         # ── 辅助：分段 sleep，每 0.1s 检查一次取消标志 ──
         def _sleep_checked(total_sec: float) -> bool:
@@ -883,17 +1011,23 @@ class WebPanelNode(Node, GraspStateMachineMixin):
 
         try:
             # ── Step 1: 启动 YOLO 检测器 ──
-            self._auto_pipeline_step = "YOLO目标检测"
-            self._log_info("[流水线] Step 1/5: 启动 YOLO 目标检测器...")
-            res = self._yolo.start()
-            if not res.get("ok"):
-                self._log_error(f"[流水线] YOLO 启动失败: {res.get('error', '')}")
-                self._auto_pipeline_step = "失败: YOLO启动失败"
-                self._auto_pipeline_active = False
-                return
-            self._log_info("[流水线] YOLO 已启动，等待 3 秒稳定...")
-            if not _sleep_checked(3.0):
-                return
+            if direct:
+                self._log_info("[流水线] 直连模式，跳过 YOLO 子进程启动（使用内置推理）")
+                self._auto_pipeline_step = "等待相机稳定"
+                if not _sleep_checked(3.0):
+                    return
+            else:
+                self._auto_pipeline_step = "YOLO目标检测"
+                self._log_info("[流水线] Step 1/5: 启动 YOLO 目标检测器...")
+                res = self._yolo.start()
+                if not res.get("ok"):
+                    self._log_error(f"[流水线] YOLO 启动失败: {res.get('error', '')}")
+                    self._auto_pipeline_step = "失败: YOLO启动失败"
+                    self._auto_pipeline_active = False
+                    return
+                self._log_info("[流水线] YOLO 已启动，等待 3 秒稳定...")
+                if not _sleep_checked(3.0):
+                    return
 
             # ── Step 2: 进入 WORKING 状态，由 _gs_tick_working 驱动搜索+对齐+接近 ──
             self._auto_pipeline_step = "搜索目标"
@@ -1461,6 +1595,24 @@ def create_app(node: WebPanelNode) -> Flask:
     def cmd_auto_full():
         try:
             res = node.cmd_auto_full()
+            code = 200 if res.get("ok") else 400
+            return jsonify(res), code
+        except Exception as e:
+            return jsonify({"ok": False, "error": str(e)}), 500
+
+    @app.route("/api/cmd/auto_direct", methods=["POST"])
+    def cmd_auto_direct():
+        try:
+            res = node.cmd_auto_direct()
+            code = 200 if res.get("ok") else 400
+            return jsonify(res), code
+        except Exception as e:
+            return jsonify({"ok": False, "error": str(e)}), 500
+
+    @app.route("/api/cmd/auto_direct_full", methods=["POST"])
+    def cmd_auto_direct_full():
+        try:
+            res = node.cmd_auto_direct_full()
             code = 200 if res.get("ok") else 400
             return jsonify(res), code
         except Exception as e:
