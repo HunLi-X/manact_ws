@@ -23,13 +23,19 @@ import sys
 
 from unitree_sdk2py.core.channel import ChannelFactoryInitialize
 from arm_common import BaseArmController, build_timeline
-
+def _pose_arms_uup():
+    """抬起姿态"""
+    return [
+        -1.2,  0.0, 0.0, 0.0,  0.0,
+        -1.2,  0.0, 0.0, 0.0,  0.0,
+         -0.85,  0.0, 0.0,
+    ]
 def _pose_arms_up():
     """抬起姿态"""
     return [
         -0.7,  0.7, 0.0, 0.5, -0.8,
         -0.7, -0.7, 0.0, 0.5,  0.8,
-         -0.95,  0.0, 0.0,
+         -0.85,  0.0, 0.0,
     ]
 
 def _pose_pray():
@@ -37,7 +43,7 @@ def _pose_pray():
     return [
         -0.7,  1.0,  -0.5,  -0.15,  -1.5, 
         -0.7,   -1.0, 0.5,  -0.15,   1.5,
-         -0.95,   0.0,   0.0,
+         -0.85,   0.0,   0.0,
     ]
 
 def _pose_wave():
@@ -45,10 +51,11 @@ def _pose_wave():
     return [
         -0.5,    0.6,   -0.25,   -0.45,   -1.5,
         -0.5,   -0.6,    0.25,   -0.45,    1.5,
-         -0.95,     0.0,    0.0,
+         -0.85,     0.0,    0.0,
     ]
 
 POSE_SEQUENCE = [
+    ("arms_uup",        _pose_arms_uup(),        2.0),
     ("arms_up",        _pose_arms_up(),        2.0),
     ("pray",           _pose_pray(),           1.0),
     ("pose_wave",      _pose_wave(),           2.0),
