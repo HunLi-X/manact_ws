@@ -1147,10 +1147,14 @@ class WebPanelNode(Node, GraspStateMachineMixin):
                 "pray":          {"name": "夹紧保持", "angles": [-0.7, -0.65, 0.23, 0.0, 1.2, -0.7, 0.65, -0.23, 0.0, -1.2, 0.0, 0.0, 0.0]},
                 "wave":          {"name": "伸展下放", "angles": [-0.6, -0.58, 0.2, 0.05, 1.2, -0.6, 0.58, -0.2, 0.05, -1.2, 0.0, 0.0, 0.0]},
                 "wave_body":     {"name": "自然下垂", "angles": [-0.7, 0.7, 0.0, 0.6, -0.8, -0.7, -0.7, 0.0, 0.6, 0.8, 0.0, 0.0, 0.0]},
+                "leg_squat":     {"name": "蹲下姿态", "angles": [0.5,0.1,0.0,-1.0,0.3,0.0, 0.5,-0.1,0.0,-1.0,0.3,0.0, 0.0, 0,0,0,0,0, 0,0,0,0,0]},
+                "leg_stand":     {"name": "站立姿态", "angles": [0,0,0,0,0,0, 0,0,0,0,0,0, 0.0, 0,0,0,0,0, 0,0,0,0,0]},
             },
             "sequences": {
                 "armup":   [{"key": "reach_forward", "hold": 3.0}, {"key": "arms_up", "hold": 3.0}, {"key": "pray", "hold": 3.0}],
                 "armdown": [{"key": "wave", "hold": 3.0}, {"key": "wave_body", "hold": 3.0}],
+                "leg_squat": [{"key": "leg_squat", "hold": 1.0}],
+                "leg_stand": [{"key": "leg_stand", "hold": 1.0}],
             },
         }
 
@@ -1168,10 +1172,10 @@ class WebPanelNode(Node, GraspStateMachineMixin):
                 return {"ok": False, "error": f"姿态 key 无效: {key}"}
             if not isinstance(p, dict) or "angles" not in p:
                 return {"ok": False, "error": f"姿态 {key} 缺少 angles"}
-            if len(p["angles"]) != 13:
-                return {"ok": False, "error": f"姿态 {key} 角度数量应为 13，实际 {len(p['angles'])}"}
+            if len(p["angles"]) not in (13, 23):
+                return {"ok": False, "error": f"姿态 {key} 角度数量应为 13 或 23，实际 {len(p['angles'])}"}
         # 验证序列
-        for seq_name in ("armup", "armdown"):
+        for seq_name in ("armup", "armdown", "leg_squat", "leg_stand"):
             seq = sequences.get(seq_name)
             if not isinstance(seq, list):
                 return {"ok": False, "error": f"序列 {seq_name} 必须是数组"}
@@ -1192,8 +1196,9 @@ class WebPanelNode(Node, GraspStateMachineMixin):
             return {"ok": False, "error": str(e)}
 
     def cmd_arm_seq_run(self, sequence_name: str) -> dict:
-        """执行 armup 或 armdown 序列。"""
-        if sequence_name not in ("armup", "armdown"):
+        """执行 armup / armdown / leg_squat / leg_stand 序列。"""
+        valid = ("armup", "armdown", "leg_squat", "leg_stand")
+        if sequence_name not in valid:
             return {"ok": False, "error": f"未知序列: {sequence_name}"}
         if self._arm_seq_proc is not None and self._arm_seq_proc.poll() is None:
             return {"ok": False, "error": f"序列 {self._arm_seq_name} 正在执行中"}
@@ -1511,6 +1516,8 @@ def create_app(node: WebPanelNode) -> Flask:
             {"key": "pray",          "name": "夹紧保持", "angles": [-0.7, -0.65, 0.23, 0.0, 1.2, -0.7, 0.65, -0.23, 0.0, -1.2, 0.0, 0.0, 0.0]},
             {"key": "wave",          "name": "伸展下放", "angles": [-0.6, -0.58, 0.2, 0.05, 1.2, -0.6, 0.58, -0.2, 0.05, -1.2, 0.0, 0.0, 0.0]},
             {"key": "wave_body",     "name": "自然下垂", "angles": [-0.7, 0.7, 0.0, 0.6, -0.8, -0.7, -0.7, 0.0, 0.6, 0.8, 0.0, 0.0, 0.0]},
+            {"key": "leg_squat",     "name": "蹲下姿态", "angles": [0.5,0.1,0.0,-1.0,0.3,0.0, 0.5,-0.1,0.0,-1.0,0.3,0.0, 0.0, 0.0,0.0,0.0,0.0,0.0, 0.0,0.0,0.0,0.0,0.0]},
+            {"key": "leg_stand",     "name": "站立姿态", "angles": [0,0,0,0,0,0, 0,0,0,0,0,0, 0.0, 0,0,0,0,0, 0,0,0,0,0]},
         ]
         return jsonify({"ok": True, "presets": presets})
 

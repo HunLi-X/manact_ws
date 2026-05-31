@@ -1422,10 +1422,14 @@ const ARM_SEQ_DEFAULTS = {
     pray:          { name: '夹紧保持', angles: [-0.7,-0.65,0.23,0.0,1.2,-0.7,0.65,-0.23,0.0,-1.2,0,0,0] },
     wave:          { name: '伸展下放', angles: [-0.6,-0.58,0.2,0.05,1.2,-0.6,0.58,-0.2,0.05,-1.2,0,0,0] },
     wave_body:     { name: '自然下垂', angles: [-0.7,0.7,0.0,0.6,-0.8,-0.7,-0.7,0.0,0.6,0.8,0,0,0] },
+    leg_squat:     { name: '蹲下姿态', angles: [0.5,0.1,0.0,-1.0,0.3,0.0, 0.5,-0.1,0.0,-1.0,0.3,0.0, 0.0, 0,0,0,0,0, 0,0,0,0,0] },
+    leg_stand:     { name: '站立姿态', angles: [0,0,0,0,0,0, 0,0,0,0,0,0, 0.0, 0,0,0,0,0, 0,0,0,0,0] },
   },
   sequences: {
     armup:   [{ key: 'reach_forward', hold: 3.0 }, { key: 'arms_up', hold: 3.0 }, { key: 'pray', hold: 3.0 }],
     armdown: [{ key: 'wave', hold: 3.0 }, { key: 'wave_body', hold: 3.0 }],
+    leg_squat: [{ key: 'leg_squat', hold: 1.0 }],
+    leg_stand: [{ key: 'leg_stand', hold: 1.0 }],
   },
 };
 
@@ -1468,7 +1472,7 @@ function saveArmPoses() {
 // ---------- 渲染序列列表 ----------
 function renderArmSequences() {
   if (!_armPosesData) return;
-  ['armup', 'armdown'].forEach(seqName => {
+  ['armup', 'armdown', 'leg_squat', 'leg_stand'].forEach(seqName => {
     const list = document.getElementById('arm-seq-list-' + seqName);
     const select = document.getElementById('arm-seq-add-' + seqName);
     if (!list || !select) return;
@@ -1737,7 +1741,7 @@ function updateArmSeqBtns() {
 
 // ---------- 添加姿态到序列 ----------
 function initArmSeqAddSelects() {
-  ['armup', 'armdown'].forEach(seqName => {
+  ['armup', 'armdown', 'leg_squat', 'leg_stand'].forEach(seqName => {
     const sel = document.getElementById('arm-seq-add-' + seqName);
     if (!sel) return;
     sel.addEventListener('change', () => {
