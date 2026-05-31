@@ -27,30 +27,30 @@ from arm_common import BaseArmController, build_timeline
 def _pose_reach_forward():
     """伸展下放姿态。"""
     return [
-       -0.6, 0.67,  -0.45,  -0.2,   -1.5,
-       -0.6,  -0.67, -0.45,  -0.2,  1.5,
-        0.5,  0.0,   0.0,
+       -0.6,   0.67,  -0.45,  -0.2,   -1.5,
+       -0.6,  -0.67,   0.45,  -0.2,  1.5,
+        0.8,  0.0,   0.0,
     ]
 
 def _pose_wave_body():
     """自然下垂姿态。"""
     return [
         -0.4,   0.65,   -0.55,   0.05,  -1.5,
-        -0.4,  -0.65,   -0.55,   0.05,   1.5,
-         0.0,   0.0,   0.0,
+        -0.4,  -0.65,   0.55,   0.05,   1.5,
+         0.8,   0.0,   0.0,
     ]
 def _pose_wave():
     """伸手接近目标姿态。"""
     return [
         -0.5,    0.6,   -0.25,   -0.45,   -1.5,
-        -0.5,   -0.6,    0.25,   -0.45,    1.5,
-         0.0,     0.0,    0.0,
+        -0.5,   -0.6,   0.25,   -0.45,    1.5,
+         0.8,     0.0,    0.0,
     ]
 # 放下序列：伸展下放 → 自然下垂（之后归零释放）
 POSE_SEQUENCE = [
-    ("pose_wave",      _pose_wave(),           2.0),
+    ("pose_wave",      _pose_wave(),            2.0),
     ("wave",       _pose_reach_forward(),       2.0),
-    ("wave_body",  _pose_wave_body(),  2.0),
+    ("wave_body",  _pose_wave_body(),           2.0),
 ]
 
 class ReleaseController(BaseArmController):
