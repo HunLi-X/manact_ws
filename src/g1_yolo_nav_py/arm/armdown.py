@@ -23,7 +23,13 @@ import sys
 
 from unitree_sdk2py.core.channel import ChannelFactoryInitialize
 from arm_common import BaseArmController, build_timeline
-
+def _pose_1():
+    """伸手接近目标姿态。"""
+    return [
+        -0.5,    0.6,   -0.25,   -0.45,   -1.5,
+        -0.5,   -0.6,    0.25,   -0.45,    1.5,
+         0.80,     0.0,    0.0,
+    ]
 def _pose_reach_forward():
     """伸展下放姿态。"""
     return [
@@ -55,6 +61,7 @@ def _pose_boddy():
     ]
 # 放下序列：伸展下放 → 自然下垂（之后归零释放）
 POSE_SEQUENCE = [
+    ("pose_1",       _pose_1(),            2.0),
     ("pose_wave",      _pose_wave(),            2.0),
     ("wave",       _pose_reach_forward(),       2.0),
     ("wave_body",  _pose_wave_body(),           2.0),
