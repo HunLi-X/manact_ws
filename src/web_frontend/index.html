@@ -1253,10 +1253,18 @@
         <div class="arm-seq-section">
           <div class="arm-seq-header">
             <h3 class="arm-seq-title">姿态序列管理</h3>
+            <div style="display:flex;gap:8px;">
             <button type="button" class="btn btn-outline-brand" id="arm-pose-capture-btn"
                     title="将当前滑块角度保存为新姿态">
               <span data-icon="plus"></span> 新建姿态
             </button>
+            <button type="button" class="btn btn-outline-brand" id="arm-seq-create-btn"
+                    title="创建新的自定义动作序列">
+              <span data-icon="plus"></span> 新建序列
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger hidden" id="arm-seq-delete-btn"
+                    title="删除当前序列" style="display:none;">删除序列</button>
+            </div>
           </div>
 
           <div class="arm-seq-cards">

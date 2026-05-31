@@ -907,6 +907,8 @@ class WebPanelNode(Node, GraspStateMachineMixin):
             return
         python = get_venv_python()
         args = [python, script]
+        if sequence_name not in builtin:
+            args.append(sequence_name)  # run_seq.py 的第一个参数是序列名
         if self._gs_net_iface:
             args.append(self._gs_net_iface)
         env = build_isolated_env(
@@ -1163,6 +1165,8 @@ class WebPanelNode(Node, GraspStateMachineMixin):
             return {"ok": False, "error": f"arm_debug.py 不存在: {script}"}
         python = get_venv_python()
         args = [python, script]
+        if sequence_name not in builtin:
+            args.append(sequence_name)  # run_seq.py 的第一个参数是序列名
         if self._gs_net_iface:
             args.append(self._gs_net_iface)
         env = build_isolated_env(
@@ -1308,9 +1312,8 @@ class WebPanelNode(Node, GraspStateMachineMixin):
                 return {"ok": False, "error": f"姿态 {key} 缺少 angles"}
             if len(p["angles"]) not in (13, 23):
                 return {"ok": False, "error": f"姿态 {key} 角度数量应为 13 或 23，实际 {len(p['angles'])}"}
-        # 验证序列
-        for seq_name in ("armup", "armdown", "leg_squat", "leg_stand"):
-            seq = sequences.get(seq_name)
+        # 验证序列（所有序列，不仅是4个内置的）
+        for seq_name, seq in sequences.items():
             if not isinstance(seq, list):
                 return {"ok": False, "error": f"序列 {seq_name} 必须是数组"}
             for i, entry in enumerate(seq):
@@ -1330,18 +1333,21 @@ class WebPanelNode(Node, GraspStateMachineMixin):
             return {"ok": False, "error": str(e)}
 
     def cmd_arm_seq_run(self, sequence_name: str) -> dict:
-        """执行 armup / armdown / leg_squat / leg_stand 序列。"""
-        valid = ("armup", "armdown", "leg_squat", "leg_stand")
-        if sequence_name not in valid:
-            return {"ok": False, "error": f"未知序列: {sequence_name}"}
+        """执行 arm_poses.json 中的任意序列。内置序列用专有脚本，自定义用 run_seq.py。"""
+        builtin = ("armup", "armdown", "leg_squat", "leg_stand")
         if self._arm_seq_proc is not None and self._arm_seq_proc.poll() is None:
             return {"ok": False, "error": f"序列 {self._arm_seq_name} 正在执行中"}
         arm_dir = Path(self._gs_arm_dir)
-        script = str(arm_dir / f"{sequence_name}.py")
-        if not Path(script).exists():
-            return {"ok": False, "error": f"{sequence_name}.py 不存在: {script}"}
+        if sequence_name in builtin:
+            script = str(arm_dir / f"{sequence_name}.py")
+        else:
+            script = str(arm_dir / "run_seq.py")
+            if not Path(script).exists():
+                return {"ok": False, "error": f"run_seq.py 不存在: {script}"}
         python = get_venv_python()
         args = [python, script]
+        if sequence_name not in builtin:
+            args.append(sequence_name)  # run_seq.py 的第一个参数是序列名
         if self._gs_net_iface:
             args.append(self._gs_net_iface)
         env = build_isolated_env(

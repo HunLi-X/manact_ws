@@ -1447,18 +1447,19 @@ function loadArmPoses() {
       _armPosesData = data;
       renderArmSequences();
       renderArmPoseLib();
+      initArmSeqAddSelects();
     })
     .catch(() => {
       _armPosesData = JSON.parse(JSON.stringify(ARM_SEQ_DEFAULTS));
       renderArmSequences();
       renderArmPoseLib();
+      initArmSeqAddSelects();
     });
 }
 
-function saveArmPoses() {
+function saveArmPoses(immediate = false) {
   if (!_armPosesData) return;
-  clearTimeout(_armSeqSaveTimer);
-  _armSeqSaveTimer = setTimeout(() => {
+  const doSave = () => {
     fetch('/api/arm_poses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1467,16 +1468,55 @@ function saveArmPoses() {
       if (data.ok) showToast('序列已保存', 'info');
       else showToast('保存失败: ' + (data.error || ''), 'error');
     }).catch(() => showToast('保存失败: 网络错误', 'error'));
-  }, 300);
+  };
+  clearTimeout(_armSeqSaveTimer);
+  if (immediate) {
+    doSave();
+  } else {
+    _armSeqSaveTimer = setTimeout(doSave, 300);
+  }
 }
 
 // ---------- 渲染序列列表 ----------
 function renderArmSequences() {
   if (!_armPosesData) return;
-  ['armup', 'armdown', 'leg_squat', 'leg_stand'].forEach(seqName => {
+  const cardsContainer = document.querySelector('.arm-seq-cards');
+  if (!cardsContainer) return;
+
+  // 预定义的序列显示名
+  const SEQ_DISPLAY = {
+    armup: 'armup 抓取序列', armdown: 'armdown 放下序列',
+    leg_squat: '下肢蹲下序列', leg_stand: '下肢站起序列',
+  };
+  const SEQ_ICONS = {
+    armup: 'package', armdown: 'package',
+    leg_squat: 'chevron-down', leg_stand: 'chevron-up',
+  };
+
+  cardsContainer.innerHTML = '';
+  Object.keys(_armPosesData.sequences).forEach(seqName => {
+    const card = document.createElement('div');
+    card.className = 'arm-seq-card';
+    card.dataset.sequence = seqName;
+    const display = SEQ_DISPLAY[seqName] || seqName;
+    const icon = SEQ_ICONS[seqName] || 'package';
+    card.innerHTML = `
+      <div class="arm-seq-card-header">
+        <span class="arm-seq-card-icon" data-icon="${icon}"></span>
+        <span class="arm-seq-card-name">${display}</span>
+        <button type="button" class="btn btn-sm btn-primary arm-seq-run-btn" data-seq="${seqName}">运行</button>
+      </div>
+      <div class="arm-seq-list" id="arm-seq-list-${seqName}"></div>
+      <div class="arm-seq-add-row">
+        <select class="arm-select arm-seq-pose-select" id="arm-seq-add-${seqName}">
+          <option value="">-- 添加姿态 --</option>
+        </select>
+      </div>`;
+    cardsContainer.appendChild(card);
+    renderIcons(card);
+
     const list = document.getElementById('arm-seq-list-' + seqName);
     const select = document.getElementById('arm-seq-add-' + seqName);
-    if (!list || !select) return;
 
     const seq = _armPosesData.sequences[seqName] || [];
     list.innerHTML = '';
@@ -1524,6 +1564,7 @@ function renderArmSequences() {
         _armPosesData.sequences[seqName].splice(idx, 1);
         renderArmSequences();
         renderArmPoseLib();
+        initArmSeqAddSelects();
         saveArmPoses();
       });
     });
@@ -1589,6 +1630,7 @@ function bindSeqDragEvents(listEl, seqName) {
     const [moved] = seq.splice(_dragSrcIdx, 1);
     seq.splice(dropIdx, 0, moved);
     renderArmSequences();
+    initArmSeqAddSelects();
     saveArmPoses();
   });
 }
@@ -1620,7 +1662,7 @@ function renderArmPoseLib() {
         <button type="button" class="arm-pose-lib-btn" data-action="load" data-key="${key}" title="加载到滑块">
           <span data-icon="edit"></span>
         </button>
-        <button type="button" class="arm-pose-lib-btn btn-danger" data-action="delete" data-key="${key}" title="${isUsed ? '已被序列引用，无法删除' : '删除'}" ${isUsed ? 'disabled' : ''}>
+        <button type="button" class="arm-pose-lib-btn btn-danger" data-action="delete" data-key="${key}" title="删除（会同时从所有序列中移除）">
           <span data-icon="trash-2"></span>
         </button>
       </div>
@@ -1652,10 +1694,15 @@ function renderArmPoseLib() {
   list.querySelectorAll('[data-action="delete"]').forEach(btn => {
     btn.addEventListener('click', () => {
       const key = btn.dataset.key;
-      if (btn.disabled) return;
+      // 允许无条件删除，同时清理所有序列中的引用
       delete _armPosesData.poses[key];
+      Object.keys(_armPosesData.sequences).forEach(sn => {
+        _armPosesData.sequences[sn] = _armPosesData.sequences[sn].filter(e => e.key !== key);
+      });
       if (_armEditingPose === key) { _armEditingPose = null; updateArmEditUI(); }
-      renderArmSequences(); renderArmPoseLib(); saveArmPoses();
+      renderArmSequences(); renderArmPoseLib();
+      initArmSeqAddSelects();  // 重新绑定序列下拉框事件
+      saveArmPoses(true);     // 立即保存，跳过去抖
     });
   });
 }
@@ -1698,7 +1745,7 @@ function captureCurrentPose() {
     let finalKey=key,n=2;
     while(_armPosesData.poses[finalKey]){finalKey=key+'_'+n;n++;}
     _armPosesData.poses[finalKey]={name:trimmed,angles:readArmAngles()};
-    renderArmSequences(); renderArmPoseLib(); saveArmPoses();
+    renderArmSequences(); renderArmPoseLib(); initArmSeqAddSelects(); saveArmPoses();
     showToast('已保存姿态: '+trimmed,'info');
   }
 }
@@ -1743,7 +1790,8 @@ function updateArmSeqBtns() {
 
 // ---------- 添加姿态到序列 ----------
 function initArmSeqAddSelects() {
-  ['armup', 'armdown', 'leg_squat', 'leg_stand'].forEach(seqName => {
+  if (!_armPosesData) return;
+  Object.keys(_armPosesData.sequences).forEach(seqName => {
     const sel = document.getElementById('arm-seq-add-' + seqName);
     if (!sel) return;
     sel.addEventListener('change', () => {
@@ -1754,6 +1802,7 @@ function initArmSeqAddSelects() {
       sel.value = '';
       renderArmSequences();
       renderArmPoseLib();
+      initArmSeqAddSelects();
       saveArmPoses();
     });
   });
@@ -1815,10 +1864,26 @@ function applyBatchToSliders() {
 (function initArmSeqManager() {
   buildBatchGrid();
   loadArmPoses();
-  initArmSeqAddSelects();
 
   const captureBtn = document.getElementById('arm-pose-capture-btn');
   if (captureBtn) captureBtn.addEventListener('click', captureCurrentPose);
+
+  // 新建自定义序列
+  const createSeqBtn = document.getElementById('arm-seq-create-btn');
+  if (createSeqBtn) createSeqBtn.addEventListener('click', () => {
+    const name = prompt('输入序列名称（英文）:');
+    if (!name || !name.trim()) return;
+    const key = name.trim().replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
+    if (!key || _armPosesData.sequences[key] !== undefined) {
+      showToast('序列名无效或已存在: ' + key, 'error');
+      return;
+    }
+    _armPosesData.sequences[key] = [];
+    renderArmSequences();
+    initArmSeqAddSelects();
+    saveArmPoses();
+    showToast('已创建序列: ' + key, 'info');
+  });
 
   // ESC 取消编辑
   document.addEventListener('keydown', e => {
