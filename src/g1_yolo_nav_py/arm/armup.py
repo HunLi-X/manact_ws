@@ -30,6 +30,13 @@ def _pose_arms_uup():
         -1.6,  0.0, 0.0, 0.0,  0.0,
         0.0,  0.0, 0.0,
     ]
+def _pose_arms_uuup():
+    """抬起姿态"""
+    return [
+        -1.6,  0.0, 0.0, 0.0,  0.0,
+        -1.6,  0.0, 0.0, 0.0,  0.0,
+        -0.85,  0.0, 0.0,
+    ]
 def _pose_arms_up():
     """抬起姿态"""
     return [
@@ -56,6 +63,7 @@ def _pose_wave():
 
 POSE_SEQUENCE = [
     ("arms_uup",        _pose_arms_uup(),        2.0),
+    ("arms_uuup",        _pose_arms_uuup(),        2.0),
     ("arms_up",        _pose_arms_up(),        2.0),
     ("pray",           _pose_pray(),           1.0),
     ("pose_wave",      _pose_wave(),           2.0),
