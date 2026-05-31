@@ -2,6 +2,7 @@
 CODEBUDDY.md
 .agents/
 .claude/
+.codewhale/
 *.pt
 *.pth
 *.onnx
