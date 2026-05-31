@@ -2812,8 +2812,9 @@ body.settings-active .topbar-toc { display: flex; }
 }
 .arm-batch-row-label {
   font-size: 9px; font-weight: 500; color: #64748B;
-  min-width: 48px; text-align: right; flex-shrink: 0;
+  min-width: 72px; text-align: right; flex-shrink: 0;
   font-family: 'JetBrains Mono',Consolas,monospace;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .arm-batch-input {
   width: 52px; box-sizing: border-box;

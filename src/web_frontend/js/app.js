@@ -1809,29 +1809,40 @@ function initArmSeqAddSelects() {
 }
 
 // ---------- 批量角度编辑 ----------
+const BATCH_ROWS = [
+  // 每个元素是 {label, idx}，idx=-1 表示占位（禁用、永远为0）
+  [
+    {label:'L-ShldrPitch',idx:13},{label:'L-ShldrRoll',idx:14},{label:'L-ShldrYaw',idx:15},{label:'L-Elbow',idx:16},{label:'L-WristRoll',idx:17},
+  ],
+  [
+    {label:'R-ShldrPitch',idx:18},{label:'R-ShldrRoll',idx:19},{label:'R-ShldrYaw',idx:20},{label:'R-Elbow',idx:21},{label:'R-WristRoll',idx:22},
+  ],
+  [
+    {label:'WaistYaw',idx:12},{label:'WaistRoll',idx:-1},{label:'WaistPitch',idx:-1},
+  ],
+];
+
 function buildBatchGrid() {
   const grid = document.getElementById('arm-batch-grid');
   if (!grid) return;
-  const ROW_NAMES = [
-    ['LeftShoulderPitch','LeftShoulderRoll','LeftShoulderYaw','LeftElbow','LeftWristRoll'],
-    ['RightShoulderPitch','RightShoulderRoll','RightShoulderYaw','RightElbow','RightWristRoll'],
-    ['WaistYaw','WaistRoll','WaistPitch'],
-  ];
-  const ROW_START = [0, 5, 10];
   grid.innerHTML = '';
-  ROW_NAMES.forEach((labels, rowIdx) => {
+  BATCH_ROWS.forEach(entries => {
     const row = document.createElement('div');
     row.className = 'arm-batch-row';
-    labels.forEach((label, colIdx) => {
-      const i = ROW_START[rowIdx] + colIdx;
+    entries.forEach(({label, idx}) => {
       const span = document.createElement('span');
       span.className = 'arm-batch-row-label';
-      span.textContent = label.slice(0,7);
+      span.textContent = label;
       row.appendChild(span);
       const inp = document.createElement('input');
       inp.type = 'number'; inp.className = 'arm-batch-input';
-      inp.dataset.idx = i; inp.step = '0.01'; inp.value = '0';
-      inp.min = ARM_LIMITS[i][0]; inp.max = ARM_LIMITS[i][1];
+      inp.dataset.idx = idx;
+      inp.step = '0.01'; inp.value = '0';
+      if (idx >= 0) {
+        inp.min = ARM_LIMITS[idx][0]; inp.max = ARM_LIMITS[idx][1];
+      } else {
+        inp.disabled = true; inp.style.opacity = '0.4';
+      }
       row.appendChild(inp);
     });
     grid.appendChild(row);
@@ -1840,17 +1851,20 @@ function buildBatchGrid() {
 
 function loadBatchFromSliders() {
   const angles = readArmAngles();
-  for (let i = 0; i < ARM_JOINT_NAMES.length; i++) {
-    const el = document.querySelector('#arm-batch-grid .arm-batch-input[data-idx="'+i+'"]');
-    if (el) el.value = angles[i].toFixed(2);
-  }
+  BATCH_ROWS.flat().forEach(({idx}) => {
+    if (idx < 0) return;  // 占位列跳过
+    const el = document.querySelector('#arm-batch-grid .arm-batch-input[data-idx="'+idx+'"]');
+    if (el) el.value = angles[idx].toFixed(2);
+  });
 }
 function applyBatchToSliders() {
-  let angles = [];
-  for (let i = 0; i < ARM_JOINT_NAMES.length; i++) {
-    const el = document.querySelector('#arm-batch-grid .arm-batch-input[data-idx="'+i+'"]');
-    angles.push(el ? parseFloat(el.value) || 0 : 0);
-  }
+  const curAngles = readArmAngles();  // 保留腿和占位列原有值
+  let angles = [...curAngles];
+  BATCH_ROWS.flat().forEach(({idx}) => {
+    if (idx < 0) return;
+    const el = document.querySelector('#arm-batch-grid .arm-batch-input[data-idx="'+idx+'"]');
+    if (el) angles[idx] = parseFloat(el.value) || 0;
+  });
   angles.forEach((a,i)=>{
     const lo=ARM_LIMITS[i][0],hi=ARM_LIMITS[i][1],clipped=Math.max(lo,Math.min(hi,a));
     const r=document.querySelector('.arm-slider-input[data-idx="'+i+'"]');
