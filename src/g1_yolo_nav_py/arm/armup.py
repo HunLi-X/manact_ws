@@ -26,9 +26,9 @@ from arm_common import BaseArmController, build_timeline
 def _pose_arms_uup():
     """抬起姿态"""
     return [
-        -1.2,  0.0, 0.0, 0.0,  0.0,
-        -1.2,  0.0, 0.0, 0.0,  0.0,
-         -0.85,  0.0, 0.0,
+        -1.6,  0.0, 0.0, 0.0,  0.0,
+        -1.6,  0.0, 0.0, 0.0,  0.0,
+        0.0,  0.0, 0.0,
     ]
 def _pose_arms_up():
     """抬起姿态"""
