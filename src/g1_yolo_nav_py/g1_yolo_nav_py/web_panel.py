@@ -768,6 +768,49 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         self._sport.continuous_gait()
         self._log_info("[手动] 连续步态 (CONTINUOUS_GAIT=1)，就绪")
 
+    def cmd_leg_squat(self) -> None:
+        if self._gs_state not in (GraspState.IDLE, GraspState.MENU):
+            self._log_error("[下肢] 蹲下失败: 请先停止当前任务")
+            return
+        self._run_leg_script("leg_squat.py")
+
+    def cmd_leg_stand(self) -> None:
+        if self._gs_state not in (GraspState.IDLE, GraspState.MENU):
+            self._log_error("[下肢] 站起失败: 请先停止当前任务")
+            return
+        self._run_leg_script("leg_stand.py")
+
+    def _run_leg_script(self, script_name: str) -> None:
+        arm_dir = str(Path(self._gs_arm_dir))
+        script = str(Path(arm_dir) / script_name)
+        if not Path(script).exists():
+            self._log_error(f"[下肢] {script_name} 不存在: {script}")
+            return
+        python = get_venv_python()
+        args = [python, script]
+        if self._gs_net_iface:
+            args.append(self._gs_net_iface)
+        env = build_isolated_env(
+            network_interface=self._gs_net_iface or "",
+            cyclonedds_home=self._gs_cyclonedds_home or "",
+            sdk_python_path=self._gs_sdk_python_path or "",
+        )
+        env["PYTHONPATH"] = arm_dir + ":" + env.get("PYTHONPATH", "")
+        self._log_info(f"[下肢] 启动 {script_name} ...")
+        try:
+            proc = subprocess.run(
+                args, input=b"\n",
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                timeout=60, cwd=arm_dir, env=env,
+            )
+            if proc.stdout:
+                for line in proc.stdout.decode(errors="replace").splitlines()[-5:]:
+                    if line.strip():
+                        self._log_info(f"[{script_name}] {line.strip()}")
+            self._log_info(f"[下肢] {script_name} 完成")
+        except Exception as e:
+            self._log_error(f"[下肢] {script_name} 异常: {e}")
+
     # ---- 一键执行流水线 ----
     def cmd_auto_execute(self) -> dict:
         """启动一键执行流水线：YOLO检测 → 对齐 → 靠近 → armup抓取 → 等待放下。"""
@@ -1388,6 +1431,16 @@ def create_app(node: WebPanelNode) -> Flask:
     @app.route("/api/cmd/stand_up", methods=["POST"])
     def cmd_stand_up():
         threading.Thread(target=node.cmd_stand_up, daemon=True).start()
+        return jsonify({"ok": True})
+
+    @app.route("/api/cmd/leg_squat", methods=["POST"])
+    def cmd_leg_squat():
+        threading.Thread(target=node.cmd_leg_squat, daemon=True).start()
+        return jsonify({"ok": True})
+
+    @app.route("/api/cmd/leg_stand", methods=["POST"])
+    def cmd_leg_stand():
+        threading.Thread(target=node.cmd_leg_stand, daemon=True).start()
         return jsonify({"ok": True})
 
     @app.route("/api/cmd/auto_execute", methods=["POST"])

@@ -1826,9 +1826,14 @@ function applyBatchToSliders() {
   if (batchLoad) batchLoad.addEventListener('click', loadBatchFromSliders);
   if (batchApply) batchApply.addEventListener('click', applyBatchToSliders);
 
-  document.querySelectorAll('.arm-seq-run-btn').forEach(btn => {
+    document.querySelectorAll('.arm-seq-run-btn').forEach(btn => {
     btn.addEventListener('click', () => runArmSequence(btn.dataset.seq));
   });
+
+  const legSquat = document.getElementById('leg-squat-btn');
+  const legStand = document.getElementById('leg-stand-btn');
+  if (legSquat) legSquat.addEventListener('click', () => postCmd('/api/cmd/leg_squat'));
+  if (legStand) legStand.addEventListener('click', () => postCmd('/api/cmd/leg_stand'));
 
   setInterval(pollArmSeqStatus, 2000);
 })();
