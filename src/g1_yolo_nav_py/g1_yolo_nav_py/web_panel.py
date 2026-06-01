@@ -412,6 +412,9 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         # 动作模仿子进程
         self._mimic_proc: Optional[subprocess.Popen] = None
 
+        # TTS 语音播报子进程
+        self._tts_proc: Optional[subprocess.Popen] = None
+
         # 状态机 tick 定时器（10Hz）
         self._tick_timer = self.create_timer(0.1, self._tick)
 
@@ -1955,6 +1958,83 @@ def create_app(node: WebPanelNode) -> Flask:
         if full_path.is_file():
             return send_from_directory(str(full_path.parent), full_path.name)
         return "", 404
+
+    # ---- TTS 语音播报 ----
+    @app.route("/api/tts/speak", methods=["POST"])
+    def api_tts_speak():
+        """播报文字：启动 TTS 子进程（如未启动）并通过 stdin 发送文字。"""
+        data = request.get_json(force=True, silent=True) or {}
+        text = data.get("text", "").strip()
+        if not text:
+            return jsonify({"ok": False, "error": "文字不能为空"}), 400
+        volume = data.get("volume", 85)
+
+        # 启动 TTS 子进程（懒启动，首次播报时创建）
+        if node._tts_proc is None or node._tts_proc.poll() is not None:
+            arm_dir = Path(node._gs_arm_dir)
+            script = str(arm_dir / "tts_speak.py")
+            if not Path(script).is_file():
+                return jsonify({"ok": False, "error": f"脚本不存在: {script}"}), 400
+
+            python = get_venv_python()
+            env = build_isolated_env()
+            args = [python, script]
+            if node._gs_net_iface:
+                args.append(node._gs_net_iface)
+
+            try:
+                node._tts_proc = subprocess.Popen(
+                    args,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    env=env,
+                    cwd=str(arm_dir),
+                )
+                threading.Thread(
+                    target=node._read_arm_debug_output,
+                    args=(node._tts_proc,),
+                    daemon=True,
+                ).start()
+                node._append_log(f"[tts] TTS 服务已启动 (pid={node._tts_proc.pid})")
+                # 等待就绪
+                time.sleep(0.5)
+            except Exception as e:
+                return jsonify({"ok": False, "error": str(e)}), 500
+
+        # 通过 stdin 发送播报命令
+        try:
+            cmd = json.dumps({"text": text, "volume": int(volume)}, ensure_ascii=False)
+            node._tts_proc.stdin.write((cmd + "\n").encode("utf-8"))
+            node._tts_proc.stdin.flush()
+            node._append_log(f"[tts] 播报: {text[:30]}")
+            return jsonify({"ok": True, "text": text})
+        except Exception as e:
+            node._tts_proc = None
+            return jsonify({"ok": False, "error": f"发送失败: {e}"}), 500
+
+    @app.route("/api/tts/stop", methods=["POST"])
+    def api_tts_stop():
+        """停止 TTS 子进程。"""
+        if node._tts_proc is not None and node._tts_proc.poll() is None:
+            try:
+                node._tts_proc.stdin.write(b'{"stop":true}\n')
+                node._tts_proc.stdin.flush()
+            except Exception:
+                node._tts_proc.terminate()
+            node._tts_proc = None
+            node._append_log("[tts] TTS 服务已停止")
+        return jsonify({"ok": True})
+
+    @app.route("/api/tts/status", methods=["GET"])
+    def api_tts_status():
+        if node._tts_proc is None:
+            return jsonify({"running": False})
+        poll = node._tts_proc.poll()
+        if poll is not None:
+            node._tts_proc = None
+            return jsonify({"running": False})
+        return jsonify({"running": True, "pid": node._tts_proc.pid})
 
     return app
 

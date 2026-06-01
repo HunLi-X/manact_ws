@@ -119,6 +119,7 @@ const VIEW_META = {
   control:  { title: '运动控制',   subtitle: '手动遥控机器人' },
   arm_debug:{ title: '上肢调试',   subtitle: '分组滑块 + 预设管理' },
   mimic:    { title: '动作模仿',   subtitle: 'JSON 动作数据回放' },
+  tts:      { title: '语音播报',   subtitle: '文字转语音' },
   status:   { title: '系统状态',   subtitle: '话题健康与日志总览' },
   nodes:    { title: '节点管理',   subtitle: 'ROS2 子进程启动 / 停止 / 参数' },
   settings: { title: '系统设置',   subtitle: '运行时参数热更新 + 界面偏好' },
@@ -2034,5 +2035,82 @@ function updateMimicUI() {
   if (stopBtn) stopBtn.addEventListener('click', stopMimic);
 
   setInterval(pollMimicStatus, 1000);
+})();
+
+
+// =====================================================================
+// 语音播报模块
+// =====================================================================
+function ttsSpeak(text) {
+  if (!text || !text.trim()) { showToast('请输入文字', 'warn'); return; }
+  const vol = parseInt(document.getElementById('tts-volume')?.value || '85');
+  fetch('/api/tts/speak', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text.trim(), volume: vol }),
+  })
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) showToast('已播报: ' + text.trim().slice(0, 20), 'info');
+      else showToast(data.error || '播报失败', 'error');
+    })
+    .catch(() => showToast('播报失败: 网络错误', 'error'));
+}
+
+function ttsStop() {
+  fetch('/api/tts/stop', { method: 'POST' })
+    .then(r => r.json())
+    .then(() => showToast('TTS 服务已停止', 'info'))
+    .catch(() => {});
+}
+
+function ttsPollStatus() {
+  fetch('/api/tts/status')
+    .then(r => r.json())
+    .then(data => {
+      const dot = document.getElementById('tts-status-dot');
+      const text = document.getElementById('tts-status-text');
+      if (dot) dot.style.background = data.running ? '#F97316' : '#94A3B8';
+      if (text) text.textContent = data.running ? '运行中' : '未启动';
+    })
+    .catch(() => {});
+}
+
+(function initTTS() {
+  const speakBtn = document.getElementById('tts-speak-btn');
+  const stopBtn = document.getElementById('tts-stop-btn');
+  const input = document.getElementById('tts-input');
+  const volSlider = document.getElementById('tts-volume');
+  const volVal = document.getElementById('tts-volume-val');
+
+  if (speakBtn) speakBtn.addEventListener('click', () => {
+    const text = input?.value || '';
+    ttsSpeak(text);
+  });
+
+  // Enter 发送（Shift+Enter 换行）
+  if (input) input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      ttsSpeak(input.value);
+    }
+  });
+
+  if (stopBtn) stopBtn.addEventListener('click', ttsStop);
+
+  if (volSlider && volVal) volSlider.addEventListener('input', () => {
+    volVal.textContent = volSlider.value;
+  });
+
+  // 快捷短语
+  document.querySelectorAll('.tts-phrase-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const text = btn.dataset.text;
+      if (input) input.value = text;
+      ttsSpeak(text);
+    });
+  });
+
+  setInterval(ttsPollStatus, 3000);
 })();
 

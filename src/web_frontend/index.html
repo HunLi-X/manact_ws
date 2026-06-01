@@ -69,6 +69,10 @@
         <span class="nav-label">动作模仿</span>
         <span class="nav-badge">新</span>
       </a>
+      <a href="#tts" class="nav-item" data-view="tts">
+        <span class="nav-icon" data-icon="mic"></span>
+        <span class="nav-label">语音播报</span>
+      </a>
       <a href="#status" class="nav-item" data-view="status">
         <span class="nav-icon" data-icon="activity"></span>
         <span class="nav-label">系统状态</span>
@@ -1405,6 +1409,60 @@
         </div>
         <div class="mimic-image-box" id="mimic-image-box">
           <span class="mimic-image-placeholder">执行动作后显示参考图</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- 视图：语音播报 — 文字转语音                                  -->
+    <!-- ======================================================= -->
+    <section class="view hidden" data-view="tts">
+      <h2 class="page-title">语音播报</h2>
+
+      <div class="tts-section">
+        <div class="tts-section-header">
+          <h3>输入文字</h3>
+        </div>
+        <textarea class="tts-textarea" id="tts-input" rows="3" placeholder="输入要播报的文字..."></textarea>
+        <div class="tts-btn-row">
+          <button type="button" class="btn btn-primary" id="tts-speak-btn">播放</button>
+          <button type="button" class="btn btn-outline-brand" id="tts-stop-btn">停止服务</button>
+        </div>
+      </div>
+
+      <div class="tts-section">
+        <div class="tts-section-header">
+          <h3>设置</h3>
+        </div>
+        <div class="tts-settings">
+          <label class="tts-setting-row">
+            <span>音量</span>
+            <input type="range" id="tts-volume" min="0" max="100" value="85" class="tts-volume-slider" />
+            <span id="tts-volume-val">85</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="tts-section">
+        <div class="tts-section-header">
+          <h3>快捷短语</h3>
+        </div>
+        <div class="tts-quick-phrases" id="tts-quick-phrases">
+          <button class="btn btn-sm btn-outline-brand tts-phrase-btn" data-text="你好！">你好！</button>
+          <button class="btn btn-sm btn-outline-brand tts-phrase-btn" data-text="很高兴认识你！">很高兴认识你！</button>
+          <button class="btn btn-sm btn-outline-brand tts-phrase-btn" data-text="我是宇树科技人形机器人G1。">自我介绍</button>
+          <button class="btn btn-sm btn-outline-brand tts-phrase-btn" data-text="测试完毕，谢谢大家！">测试完毕</button>
+          <button class="btn btn-sm btn-outline-brand tts-phrase-btn" data-text="请保持安全距离！">安全提示</button>
+        </div>
+      </div>
+
+      <div class="tts-section">
+        <div class="tts-section-header">
+          <h3>服务状态</h3>
+        </div>
+        <div class="tts-status-row">
+          <span class="arm-status-dot" id="tts-status-dot"></span>
+          <span id="tts-status-text">未启动</span>
         </div>
       </div>
     </section>

@@ -917,6 +917,28 @@ def create_app() -> Flask:
             return send_from_directory(str(full_path.parent), full_path.name)
         return "", 404
 
+    # ---- TTS 语音播报 mock ----
+    mock._tts_running = False
+
+    @app.route("/api/tts/speak", methods=["POST"])
+    def api_tts_speak():
+        data = request.get_json(force=True, silent=True) or {}
+        text = data.get("text", "").strip()
+        if not text:
+            return jsonify({"ok": False, "error": "文字不能为空"}), 400
+        mock._tts_running = True
+        print(f"  [TTS mock] 播报: {text}")
+        return jsonify({"ok": True, "text": text})
+
+    @app.route("/api/tts/stop", methods=["POST"])
+    def api_tts_stop():
+        mock._tts_running = False
+        return jsonify({"ok": True})
+
+    @app.route("/api/tts/status", methods=["GET"])
+    def api_tts_status():
+        return jsonify({"running": mock._tts_running})
+
     return app
 
 

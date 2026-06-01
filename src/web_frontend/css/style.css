@@ -2311,6 +2311,46 @@ body.settings-active .topbar-toc { display: flex; }
 .mimic-image-placeholder { color: #94A3B8; font-size: 13px; }
 
 /* ====================================================================== */
+/* 语音播报视图                                                              */
+/* ====================================================================== */
+.tts-section {
+  background: rgba(255,255,255,0.55);
+  backdrop-filter: blur(12px);
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(15,23,42,0.06);
+}
+.tts-section-header h3 {
+  font-size: 15px; font-weight: 600; color: #0F172A;
+  margin: 0 0 12px 0;
+}
+.tts-textarea {
+  width: 100%; min-height: 72px; resize: vertical;
+  background: rgba(255,255,255,0.7); border: 1px solid rgba(15,23,42,0.1);
+  border-radius: 10px; padding: 10px 12px; font-size: 14px; color: #0F172A;
+  outline: none; transition: border-color 0.15s; box-sizing: border-box;
+}
+.tts-textarea:focus { border-color: #F97316; }
+.tts-btn-row { display: flex; gap: 8px; margin-top: 10px; }
+.tts-settings { display: flex; flex-direction: column; gap: 10px; }
+.tts-setting-row {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px; color: #334155;
+}
+.tts-volume-slider {
+  flex: 1; accent-color: #F97316;
+}
+.tts-quick-phrases {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.tts-phrase-btn { font-size: 12px; }
+.tts-status-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; color: #334155;
+}
+
+/* ====================================================================== */
 /* 视图 6：敬请期待                                                         */
 /* ====================================================================== */
 .coming-soon {
