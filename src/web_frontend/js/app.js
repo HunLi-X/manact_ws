@@ -118,6 +118,7 @@ const VIEW_META = {
   detect:   { title: '目标识别',   subtitle: '仅显示视觉检测，不触发运动' },
   control:  { title: '运动控制',   subtitle: '手动遥控机器人' },
   arm_debug:{ title: '上肢调试',   subtitle: '分组滑块 + 预设管理' },
+  mimic:    { title: '动作模仿',   subtitle: 'JSON 动作数据回放' },
   status:   { title: '系统状态',   subtitle: '话题健康与日志总览' },
   nodes:    { title: '节点管理',   subtitle: 'ROS2 子进程启动 / 停止 / 参数' },
   settings: { title: '系统设置',   subtitle: '运行时参数热更新 + 界面偏好' },
@@ -1922,5 +1923,116 @@ function applyBatchToSliders() {
   if (legStand) legStand.addEventListener('click', () => postCmd('/api/cmd/leg_stand'));
 
   setInterval(pollArmSeqStatus, 2000);
+})();
+
+
+// =====================================================================
+// 动作模仿模块
+// =====================================================================
+let _mimicRunning = false;
+let _mimicPollTimer = null;
+
+function loadMimicList() {
+  fetch('/api/mimic/list')
+    .then(r => r.json())
+    .then(data => {
+      const container = document.getElementById('mimic-cards');
+      if (!container) return;
+      container.innerHTML = '';
+      const motions = data.motions || [];
+      if (motions.length === 0) {
+        container.innerHTML = '<span style="color:#94A3B8;font-size:13px;">没有可用的动作数据</span>';
+        return;
+      }
+      motions.forEach(m => {
+        const card = document.createElement('div');
+        card.className = 'mimic-card';
+        const loopTag = m.loop ? ' [循环]' : '';
+        card.innerHTML = `
+          <div class="mimic-card-name">${m.name}</div>
+          <div class="mimic-card-meta">${m.frames} 帧 · ${m.transition_time}s 过渡${loopTag}</div>
+        `;
+        card.addEventListener('click', () => startMimic(m.file));
+        container.appendChild(card);
+      });
+    })
+    .catch(() => {
+      const container = document.getElementById('mimic-cards');
+      if (container) container.innerHTML = '<span style="color:#EF4444;font-size:13px;">加载失败</span>';
+    });
+}
+
+function startMimic(filename) {
+  if (_mimicRunning) { showToast('动作正在执行中', 'warn'); return; }
+  const loop = document.getElementById('mimic-loop-cb')?.checked ? '?loop=true' : '';
+  fetch('/api/mimic/start/' + encodeURIComponent(filename) + loop, { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) {
+        _mimicRunning = true;
+        updateMimicUI();
+        showToast('动作已启动: ' + filename, 'info');
+      } else {
+        showToast(data.error || '启动失败', 'error');
+      }
+    })
+    .catch(() => showToast('启动失败: 网络错误', 'error'));
+}
+
+function stopMimic() {
+  fetch('/api/mimic/stop', { method: 'POST' })
+    .then(r => r.json())
+    .then(() => { _mimicRunning = false; updateMimicUI(); })
+    .catch(() => {});
+}
+
+function pollMimicStatus() {
+  fetch('/api/mimic/status')
+    .then(r => r.json())
+    .then(data => {
+      _mimicRunning = data.running;
+      updateMimicUI();
+
+      // 进度
+      const pct = data.total_progress || 0;
+      const fill = document.getElementById('mimic-progress-fill');
+      const pctEl = document.getElementById('mimic-progress-pct');
+      if (fill) fill.style.width = pct + '%';
+      if (pctEl) pctEl.textContent = Math.round(pct) + '%';
+
+      // 帧信息
+      const frameInfo = document.getElementById('mimic-frame-info');
+      if (frameInfo) {
+        frameInfo.textContent = data.running
+          ? `帧 ${data.current_frame + 1}/${data.total_frames}  ${data.current_name || ''}`
+          : '—';
+      }
+
+      // 参考图
+      const imgBox = document.getElementById('mimic-image-box');
+      if (imgBox && data.current_image) {
+        imgBox.innerHTML = '<img src="/api/mimic/image/' + encodeURIComponent(data.current_image) + '" alt="参考图" />';
+      }
+    })
+    .catch(() => {});
+}
+
+function updateMimicUI() {
+  const dot = document.getElementById('mimic-status-dot');
+  const text = document.getElementById('mimic-status-text');
+  const stopBtn = document.getElementById('mimic-stop-btn');
+  if (dot) dot.style.background = _mimicRunning ? '#F97316' : '#94A3B8';
+  if (text) text.textContent = _mimicRunning ? '执行中' : '未启动';
+  if (stopBtn) stopBtn.disabled = !_mimicRunning;
+}
+
+// 初始化
+(function initMimic() {
+  loadMimicList();
+
+  const stopBtn = document.getElementById('mimic-stop-btn');
+  if (stopBtn) stopBtn.addEventListener('click', stopMimic);
+
+  setInterval(pollMimicStatus, 1000);
 })();
 

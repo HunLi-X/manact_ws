@@ -409,6 +409,9 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         self._arm_seq_proc: Optional[subprocess.Popen] = None
         self._arm_seq_name: Optional[str] = None
 
+        # 动作模仿子进程
+        self._mimic_proc: Optional[subprocess.Popen] = None
+
         # 状态机 tick 定时器（10Hz）
         self._tick_timer = self.create_timer(0.1, self._tick)
 
@@ -1847,6 +1850,111 @@ def create_app(node: WebPanelNode) -> Flask:
             "python_executable": get_venv_python(),
             "virtual_env":       os.environ.get("VIRTUAL_ENV", ""),
         })
+
+    # ---- 动作模仿 ----
+    @app.route("/api/mimic/list", methods=["GET"])
+    def api_mimic_list():
+        """列出 config/motion_data/ 下可用的动作数据文件。"""
+        motion_dir = Path(node._gs_arm_dir).parent / "config" / "motion_data"
+        motions = []
+        if motion_dir.is_dir():
+            for f in sorted(motion_dir.glob("*.json")):
+                try:
+                    data = json.loads(f.read_text(encoding="utf-8"))
+                    motions.append({
+                        "file": f.name,
+                        "name": data.get("name", f.stem),
+                        "frames": len(data.get("frames", [])),
+                        "transition_time": data.get("transition_time", 2.0),
+                        "loop": data.get("loop", False),
+                    })
+                except Exception:
+                    motions.append({"file": f.name, "name": f.stem, "frames": 0,
+                                    "transition_time": 2.0, "loop": False})
+        return jsonify({"motions": motions})
+
+    @app.route("/api/mimic/start/<path:filename>", methods=["POST"])
+    def api_mimic_start(filename):
+        if node._mimic_proc is not None and node._mimic_proc.poll() is None:
+            return jsonify({"ok": False, "error": "动作模仿正在执行中"}), 400
+
+        motion_dir = Path(node._gs_arm_dir).parent / "config" / "motion_data"
+        data_path = motion_dir / filename
+        if not data_path.is_file():
+            return jsonify({"ok": False, "error": f"文件不存在: {filename}"}), 400
+
+        arm_dir = Path(node._gs_arm_dir)
+        script = str(arm_dir / "arm_motion_mimic.py")
+        if not Path(script).is_file():
+            return jsonify({"ok": False, "error": f"脚本不存在: {script}"}), 400
+
+        python = get_venv_python()
+        env = build_isolated_env()
+        args = [python, script, str(data_path)]
+        if node._gs_net_iface:
+            args.append(node._gs_net_iface)
+
+        # 循环参数
+        loop = request.args.get("loop", "").lower() in ("true", "1", "yes")
+        if loop:
+            args.append("--loop")
+
+        try:
+            node._mimic_proc = subprocess.Popen(
+                args,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                env=env,
+                cwd=str(arm_dir),
+            )
+            threading.Thread(
+                target=node._read_arm_debug_output,
+                args=(node._mimic_proc,),
+                daemon=True,
+            ).start()
+            node._append_log(f"[mimic] 启动动作模仿: {filename} (pid={node._mimic_proc.pid})")
+            return jsonify({"ok": True, "msg": f"动作模仿已启动: {filename}"})
+        except Exception as e:
+            return jsonify({"ok": False, "error": str(e)}), 500
+
+    @app.route("/api/mimic/stop", methods=["POST"])
+    def api_mimic_stop():
+        if node._mimic_proc is not None and node._mimic_proc.poll() is None:
+            try:
+                node._mimic_proc.stdin.write(b'{"stop":true}\n')
+                node._mimic_proc.stdin.flush()
+            except Exception:
+                node._mimic_proc.terminate()
+            node._append_log("[mimic] 已发送停止请求")
+        return jsonify({"ok": True})
+
+    @app.route("/api/mimic/status", methods=["GET"])
+    def api_mimic_status():
+        if node._mimic_proc is None:
+            return jsonify({"running": False})
+        poll = node._mimic_proc.poll()
+        if poll is not None:
+            node._mimic_proc = None
+            return jsonify({"running": False})
+        # 尝试从子进程 stdout 获取状态（arm_motion_mimic 的 HTTP API 在 8765 端口）
+        try:
+            import urllib.request
+            resp = urllib.request.urlopen("http://127.0.0.1:8765/api/motion/status", timeout=1)
+            status = json.loads(resp.read().decode("utf-8"))
+            return jsonify(status)
+        except Exception:
+            return jsonify({"running": True, "current_frame": 0, "total_frames": 0,
+                           "progress": 0, "total_progress": 0, "current_image": ""})
+
+    @app.route("/api/mimic/image/<path:img_path>", methods=["GET"])
+    def api_mimic_image(img_path):
+        """提供动作数据中的参考图片。"""
+        # img_path 是相对于 motion_data 目录的路径
+        full_path = Path(node._gs_arm_dir).parent / "config" / img_path
+        if full_path.is_file():
+            return send_from_directory(str(full_path.parent), full_path.name)
+        return "", 404
 
     return app
 

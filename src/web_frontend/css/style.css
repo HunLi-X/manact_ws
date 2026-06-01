@@ -2249,6 +2249,68 @@ body.settings-active .topbar-toc { display: flex; }
 
 
 /* ====================================================================== */
+/* 动作模仿视图                                                              */
+/* ====================================================================== */
+.mimic-section {
+  background: rgba(255,255,255,0.55);
+  backdrop-filter: blur(12px);
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(15,23,42,0.06);
+}
+.mimic-section-header h3 {
+  font-size: 15px; font-weight: 600; color: #0F172A;
+  margin: 0 0 12px 0;
+}
+.mimic-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+.mimic-card {
+  background: rgba(255,255,255,0.7);
+  border: 1px solid rgba(15,23,42,0.08);
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.mimic-card:hover { border-color: #F97316; box-shadow: 0 2px 8px rgba(249,115,22,0.15); }
+.mimic-card-name { font-size: 14px; font-weight: 600; color: #0F172A; }
+.mimic-card-meta { font-size: 11px; color: #64748B; margin-top: 4px; }
+.mimic-controls { display: flex; flex-direction: column; gap: 12px; }
+.mimic-status-bar {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; color: #334155;
+}
+.mimic-progress-row {
+  display: flex; align-items: center; gap: 10px; font-size: 12px; color: #64748B;
+}
+.mimic-progress-bar {
+  flex: 1; height: 8px; background: rgba(15,23,42,0.08);
+  border-radius: 4px; overflow: hidden;
+}
+.mimic-progress-fill {
+  height: 100%; width: 0%; background: linear-gradient(90deg, #F97316, #FB923C);
+  border-radius: 4px; transition: width 0.3s;
+}
+.mimic-btn-row { display: flex; align-items: center; gap: 12px; }
+.mimic-loop-label {
+  font-size: 13px; color: #334155; display: flex; align-items: center; gap: 4px;
+  cursor: pointer; user-select: none;
+}
+.mimic-image-box {
+  width: 100%; min-height: 160px;
+  background: rgba(15,23,42,0.04);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.mimic-image-box img { max-width: 100%; max-height: 400px; border-radius: 8px; }
+.mimic-image-placeholder { color: #94A3B8; font-size: 13px; }
+
+/* ====================================================================== */
 /* 视图 6：敬请期待                                                         */
 /* ====================================================================== */
 .coming-soon {

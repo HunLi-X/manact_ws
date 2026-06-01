@@ -852,6 +852,71 @@ def create_app() -> Flask:
             "virtual_env": "/home/zut_robot/g1act_venv",
         })
 
+    # ---- 动作模仿 mock ----
+    mock._mimic_running = False
+    mock._mimic_start_time = 0
+    mock._mimic_frames = [
+        {"name": "抬起",     "image": "demo/frame_001.jpg"},
+        {"name": "伸手接近", "image": "demo/frame_002.jpg"},
+        {"name": "伸展下放", "image": "demo/frame_003.jpg"},
+        {"name": "自然下垂", "image": "demo/frame_004.jpg"},
+    ]
+
+    @app.route("/api/mimic/list", methods=["GET"])
+    def api_mimic_list():
+        return jsonify({"motions": [
+            {"file": "demo.json", "name": "多姿态展示演示", "frames": 4, "transition_time": 2.0, "loop": False},
+        ]})
+
+    @app.route("/api/mimic/start/<path:filename>", methods=["POST"])
+    def api_mimic_start(filename):
+        if mock._mimic_running:
+            return jsonify({"ok": False, "error": "动作模仿正在执行中"}), 400
+        import time as _t
+        mock._mimic_running = True
+        mock._mimic_start_time = _t.time()
+        return jsonify({"ok": True, "msg": f"动作模仿已启动: {filename}"})
+
+    @app.route("/api/mimic/stop", methods=["POST"])
+    def api_mimic_stop():
+        mock._mimic_running = False
+        return jsonify({"ok": True})
+
+    @app.route("/api/mimic/status", methods=["GET"])
+    def api_mimic_status():
+        if not mock._mimic_running:
+            return jsonify({"running": False})
+        import time as _t
+        elapsed = _t.time() - mock._mimic_start_time
+        total_time = 16.0  # 4 frames × (2s hold + 2s transition)
+        total_progress = min(elapsed / total_time * 100, 100.0)
+        frame_idx = min(int(elapsed / 4.0), 3)
+        if total_progress >= 100:
+            mock._mimic_running = False
+            return jsonify({"running": False})
+        frame = mock._mimic_frames[frame_idx]
+        return jsonify({
+            "running": True,
+            "current_frame": frame_idx,
+            "total_frames": 4,
+            "progress": round((elapsed % 4.0) / 4.0 * 100, 1),
+            "total_progress": round(total_progress, 1),
+            "current_image": frame["image"],
+            "current_name": frame["name"],
+            "elapsed": round(elapsed, 1),
+            "total_time": round(total_time, 1),
+        })
+
+    @app.route("/api/mimic/image/<path:img_path>", methods=["GET"])
+    def api_mimic_image(img_path):
+        """提供动作数据中的参考图片（mock：从 config/motion_data/ 目录读取）。"""
+        # 从 g1_yolo_nav_py/config/motion_data/ 查找
+        config_dir = Path(__file__).resolve().parent.parent / "g1_yolo_nav_py" / "config" / "motion_data"
+        full_path = config_dir / img_path
+        if full_path.is_file():
+            return send_from_directory(str(full_path.parent), full_path.name)
+        return "", 404
+
     return app
 
 

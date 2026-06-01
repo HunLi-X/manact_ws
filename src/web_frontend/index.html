@@ -63,6 +63,10 @@
       <a href="#arm_debug" class="nav-item" data-view="arm_debug">
         <span class="nav-icon" data-icon="bot"></span>
         <span class="nav-label">上肢调试</span>
+      </a>
+      <a href="#mimic" class="nav-item" data-view="mimic">
+        <span class="nav-icon" data-icon="image"></span>
+        <span class="nav-label">动作模仿</span>
         <span class="nav-badge">新</span>
       </a>
       <a href="#status" class="nav-item" data-view="status">
@@ -1350,6 +1354,59 @@
         </div>
 
       </div><!-- /arm-debug-layout -->
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- 视图：动作模仿 — JSON 动作数据回放                           -->
+    <!-- ======================================================= -->
+    <section class="view hidden" data-view="mimic">
+      <h2 class="page-title">动作模仿</h2>
+
+      <!-- 动作列表 -->
+      <div class="mimic-section">
+        <div class="mimic-section-header">
+          <h3>可用动作</h3>
+        </div>
+        <div class="mimic-cards" id="mimic-cards">
+          <!-- JS 动态填充 -->
+        </div>
+      </div>
+
+      <!-- 执行控制 -->
+      <div class="mimic-section">
+        <div class="mimic-section-header">
+          <h3>执行控制</h3>
+        </div>
+        <div class="mimic-controls">
+          <div class="mimic-status-bar">
+            <span class="arm-status-dot" id="mimic-status-dot"></span>
+            <span id="mimic-status-text">未启动</span>
+          </div>
+          <div class="mimic-progress-row">
+            <span id="mimic-frame-info">—</span>
+            <div class="mimic-progress-bar">
+              <div class="mimic-progress-fill" id="mimic-progress-fill"></div>
+            </div>
+            <span id="mimic-progress-pct">0%</span>
+          </div>
+          <div class="mimic-btn-row">
+            <button type="button" class="btn btn-primary" id="mimic-stop-btn" disabled>停止</button>
+            <label class="mimic-loop-label">
+              <input type="checkbox" id="mimic-loop-cb" /> 循环
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 参考图 -->
+      <div class="mimic-section">
+        <div class="mimic-section-header">
+          <h3>参考图</h3>
+        </div>
+        <div class="mimic-image-box" id="mimic-image-box">
+          <span class="mimic-image-placeholder">执行动作后显示参考图</span>
+        </div>
+      </div>
     </section>
 
     <!-- ======================================================= -->
