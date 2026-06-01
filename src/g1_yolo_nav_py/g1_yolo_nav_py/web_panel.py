@@ -326,7 +326,8 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         self.declare_parameter("stream_height", 480)
         self.declare_parameter("stream_quality", 70)  # JPEG 质量 1-100
         self.declare_parameter("stream_fps", 15.0)
-        self.declare_parameter("use_direct_camera", False)  # 直连 D455，不走 ROS
+        self.declare_parameter("use_direct_camera", False)  # 直连相机（OpenCV VideoCapture），不走 ROS
+        self.declare_parameter("camera_device_index", 0)    # 摄像头设备索引（/dev/videoX 的 X）
         self.declare_parameter("yolo_model", "yolo_v11s_best.pt")  # 直连模式 YOLO 模型
         self.declare_parameter("yolo_conf", 0.25)                 # 置信度阈值
         self.declare_parameter("yolo_img_size", 640)              # 推理尺寸
@@ -369,11 +370,12 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         self._direct_camera_running = False
         self._direct_camera_failed = False
         self._use_direct = bool(p("use_direct_camera"))
+        self._camera_device_index = int(p("camera_device_index"))
         self._camera_source = "unknown"  # "direct" | "ros" | "unknown"
 
         if self._use_direct:
             # 用户显式指定直连
-            self._log_info("[相机] use_direct_camera=True，使用 pyrealsense2 直连 D455（绕过 ROS）")
+            self._log_info(f"[相机] use_direct_camera=True，使用 OpenCV 直连 /dev/video{self._camera_device_index}（绕过 ROS）")
             self._camera_source = "direct"
             self._direct_camera_running = True
             threading.Thread(target=self._direct_camera_thread, daemon=True).start()
@@ -531,25 +533,25 @@ class WebPanelNode(Node, GraspStateMachineMixin):
 
     # --- 相机自动探测 ---
     def _probe_direct_camera(self) -> bool:
-        """探测是否可以通过 pyrealsense2 直连相机（不启动流，仅检查设备）。"""
-        try:
-            import pyrealsense2 as rs
-            ctx = rs.context()
-            devices = ctx.query_devices()
-            if len(devices) > 0:
-                dev = devices[0]
-                name = dev.get_info(rs.camera_info.name) if dev.get_info(rs.camera_info.name) else "RealSense"
-                self._log_info(f"[相机] 自动探测到 {len(devices)} 个设备: {name}，使用直连模式")
+        """探测是否可以通过 OpenCV VideoCapture 直连相机设备。
+
+        依次尝试 /dev/video0 ~ /dev/video9，找到第一个能打开并读到帧的设备。
+        """
+        for idx in range(10):
+            cap = cv2.VideoCapture(idx)
+            if not cap.isOpened():
+                cap.release()
+                continue
+            # 尝试读取一帧确认设备可用
+            ret, frame = cap.read()
+            cap.release()
+            if ret and frame is not None:
+                self._camera_device_index = idx
+                h, w = frame.shape[:2]
+                self._log_info(f"[相机] 自动探测到可用摄像头 /dev/video{idx} ({w}x{h})，使用直连模式")
                 return True
-            else:
-                self._log_info("[相机] 未检测到 RealSense 设备，使用 ROS 驱动")
-                return False
-        except ImportError:
-            self._log_info("[相机] pyrealsense2 未安装，使用 ROS 驱动")
-            return False
-        except Exception as e:
-            self._log_info(f"[相机] 直连探测失败({e})，使用 ROS 驱动")
-            return False
+        self._log_info("[相机] 未检测到可用摄像头设备，使用 ROS 驱动")
+        return False
 
     def _check_camera_fallback(self) -> None:
         """定时检查直连相机状态，失败时回退到 ROS 订阅。"""
@@ -587,7 +589,7 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         except Exception as e:
             self._log_error(f"[图像] 转换失败: {e}")
 
-    # --- 直连 D455 + 内置 YOLO 推理（绕过 ROS，零外部节点）---
+    # --- 直连摄像头 + 内置 YOLO 推理（绕过 ROS，零外部节点）---
     def _init_direct_yolo(self) -> None:
         """加载 YOLO 模型。"""
         try:
@@ -613,26 +615,28 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         self._log_info(f"[YOLO] 直连模式已加载: {model_rel} (target={cls}, skip={self._yolo_skip})")
 
     def _direct_camera_thread(self) -> None:
-        try:
-            import pyrealsense2 as rs
-        except ImportError:
-            self._log_error("[相机] pyrealsense2 未安装: pip install pyrealsense2")
+        """使用 OpenCV VideoCapture 直连摄像头，不依赖 pyrealsense2。"""
+        self._init_direct_yolo()
+        cap = cv2.VideoCapture(self._camera_device_index)
+        if not cap.isOpened():
+            self._log_error(f"[相机] 无法打开 /dev/video{self._camera_device_index}，回退到 ROS")
             self._direct_camera_failed = True
             self._direct_camera_running = False
             return
-        self._init_direct_yolo()
+        # 尝试设置分辨率
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, self._sw)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self._sh)
+        actual_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        actual_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        self._log_info(f"[相机] 直连摄像头 /dev/video{self._camera_device_index} + YOLO 已启动 ({actual_w}x{actual_h})")
         try:
-            pipe = rs.pipeline()
-            cfg = rs.config()
-            cfg.enable_stream(rs.stream.color, self._sw, self._sh, rs.format.bgr8, 30)
-            pipe.start(cfg)
-            self._log_info("[相机] 直连 D455 + YOLO 已启动")
             while self._direct_camera_running:
-                frames = pipe.wait_for_frames(timeout_ms=1000)
-                color = frames.get_color_frame()
-                if not color:
+                ret, frame = cap.read()
+                if not ret or frame is None:
+                    # 读帧失败，等待重试
+                    time.sleep(0.01)
                     continue
-                img = np.asanyarray(color.get_data())
+                img = frame
                 with self._image_lock:
                     self._raw_image = img
                     self._frame_count += 1
@@ -653,10 +657,7 @@ class WebPanelNode(Node, GraspStateMachineMixin):
             self._direct_camera_failed = True
         finally:
             self._direct_camera_running = False
-            try:
-                pipe.stop()
-            except Exception:
-                pass
+            cap.release()
 
     def _run_yolo_inference(self, img: np.ndarray) -> None:
         """单帧 YOLO 推理，结果直接写入 self._detections（供状态机消费）。"""
@@ -731,7 +732,8 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         "arrive_bbox_ratio":  ("approach.arrive_bbox_ratio",   float, "到达 BBox 阈值（深度 fallback）"),
         "align_stable_time":  ("approach.align_stable_time",   float, "居中稳定时长 (s)"),
         # 相机
-        "use_direct_camera": ("_use_direct", bool, "直连相机（pyrealsense2），重启生效"),
+        "use_direct_camera": ("_use_direct", bool, "直连相机（OpenCV VideoCapture），重启生效"),
+        "camera_device_index": ("_camera_device_index", int, "摄像头设备索引（/dev/videoX 的 X）"),
         # 流编码参数
         "stream_quality": ("_sq", int, "JPEG 质量 (1-100)"),
         # 全局参数：网络接口 + DDS 路径 + 脚本目录

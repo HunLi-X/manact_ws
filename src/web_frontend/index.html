@@ -992,11 +992,15 @@
                 </label>
               </label>
               <label class="field-inline field-full">
-                <span class="field-label">直连相机（pyrealsense2，重启生效）</span>
+                <span class="field-label">直连相机（OpenCV，重启生效）</span>
                 <label class="toggle">
                   <input type="checkbox" data-key="use_direct_camera" />
                   <span class="toggle-slider"></span>
                 </label>
+              </label>
+              <label class="field-inline field-full">
+                <span class="field-label">摄像头设备索引（/dev/videoX 的 X）</span>
+                <input type="number" data-key="camera_device_index" min="0" max="63" step="1" style="width:80px;" />
               </label>
               <div class="field-help field-full">提示：参数仅在「下次启动」时生效。修改后需先停止再启动。</div>
               <div class="form-actions field-full">
