@@ -103,19 +103,19 @@ ALL_KD = [
 
 # 关节角度安全限位（弧度），防止超限指令损坏电机
 JOINT_LIMITS = {
-    G1JointIndex.LeftShoulderPitch:  (-2.5, 2.5),
-    G1JointIndex.LeftShoulderRoll:   (-1.5, 2.0),
+    G1JointIndex.LeftShoulderPitch:  (-1.8, 1.8),
+    G1JointIndex.LeftShoulderRoll:   (-1.7, 1.7),
     G1JointIndex.LeftShoulderYaw:    (-1.5, 1.5),
-    G1JointIndex.LeftElbow:          (-1.5, 2.0),
+    G1JointIndex.LeftElbow:          (-1.5, 1.5),
     G1JointIndex.LeftWristRoll:      (-1.5, 1.5),
-    G1JointIndex.RightShoulderPitch: (-2.5, 2.5),
-    G1JointIndex.RightShoulderRoll:  (-2.0, 1.5),
+    G1JointIndex.RightShoulderPitch: (-1.8, 1.8),
+    G1JointIndex.RightShoulderRoll:  (-1.7, 1.7),
     G1JointIndex.RightShoulderYaw:   (-1.5, 1.5),
-    G1JointIndex.RightElbow:         (-1.5, 2.0),
+    G1JointIndex.RightElbow:         (-1.5, 1.5),
     G1JointIndex.RightWristRoll:     (-1.5, 1.5),
     G1JointIndex.WaistYaw:           (-1.5, 1.5),
-    G1JointIndex.WaistRoll:          (-0.5, 0.5),
-    G1JointIndex.WaistPitch:         (-0.5, 0.5),
+    G1JointIndex.WaistRoll:          (0.0, 0.0),
+    G1JointIndex.WaistPitch:         (0.0, 0.0),
     # 左腿
     G1JointIndex.LeftHipPitch:       (-1.0, 1.5),
     G1JointIndex.LeftHipRoll:        (-0.5, 0.8),
