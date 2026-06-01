@@ -1,0 +1,54 @@
+{
+  "_说明": "这是动作数据模板文件，上传时请删除所有 _ 开头的字段",
+  "name": "动作名称（如：挥手、打招呼、舞蹈片段）",
+  "description": "动作描述（可选）",
+  "frames": [
+    {
+      "name": "第1帧名称",
+      "image": "动作目录名/frame_001.jpg",
+      "angles": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "hold": 2.0
+    },
+    {
+      "name": "第2帧名称",
+      "image": "动作目录名/frame_002.jpg",
+      "angles": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "hold": 2.0
+    }
+  ],
+  "transition_time": 2.0,
+  "loop": false,
+  "_angles说明": [
+    "angles 数组包含13个浮点数（弧度），依次对应上肢13个电机：",
+    "索引0:  左肩俯仰 LeftShoulderPitch",
+    "索引1:  左肩横滚 LeftShoulderRoll",
+    "索引2:  左肩偏航 LeftShoulderYaw",
+    "索引3:  左肘     LeftElbow",
+    "索引4:  左腕旋转 LeftWristRoll",
+    "索引5:  右肩俯仰 RightShoulderPitch",
+    "索引6:  右肩横滚 RightShoulderRoll",
+    "索引7:  右肩偏航 RightShoulderYaw",
+    "索引8:  右肘     RightElbow",
+    "索引9:  右腕旋转 RightWristRoll",
+    "索引10: 腰偏航   WaistYaw",
+    "索引11: 腰横滚   WaistRoll",
+    "索引12: 腰俯仰   WaistPitch"
+  ],
+  "_限位说明": [
+    "左肩俯仰: [-2.5, 2.5]   左肩横滚: [-1.5, 2.0]  左肩偏航: [-1.5, 1.5]",
+    "左肘:     [-1.5, 2.0]   左腕旋转: [-1.5, 1.5]",
+    "右肩俯仰: [-2.5, 2.5]   右肩横滚: [-2.0, 1.5]  右肩偏航: [-1.5, 1.5]",
+    "右肘:     [-1.5, 2.0]   右腕旋转: [-1.5, 1.5]",
+    "腰偏航:   [-1.5, 1.5]   腰横滚:   [-0.5, 0.5]   腰俯仰: [-0.5, 0.5]"
+  ],
+  "_字段说明": {
+    "name": "动作名称",
+    "description": "动作描述（可选）",
+    "frames": "帧数组，每帧包含 name/image/angles/hold",
+    "transition_time": "帧间过渡时间（秒），默认2.0",
+    "loop": "是否循环播放，默认false",
+    "frame.image": "图片相对路径（相对于 motion_data 目录）",
+    "frame.angles": "13个电机角度数组（弧度）",
+    "frame.hold": "该帧保持时间（秒），默认2.0"
+  }
+}
