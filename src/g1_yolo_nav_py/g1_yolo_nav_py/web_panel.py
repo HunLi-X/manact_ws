@@ -365,19 +365,34 @@ class WebPanelNode(Node, GraspStateMachineMixin):
         self._logs = deque(maxlen=500)
         self._log_idx = 0
 
-        # 相机数据源：ROS 话题 或 直连 D455
+        # 相机数据源：自动探测 → 直连优先 → ROS 回退
         self._direct_camera_running = False
+        self._direct_camera_failed = False
         self._use_direct = bool(p("use_direct_camera"))
+        self._camera_source = "unknown"  # "direct" | "ros" | "unknown"
+
         if self._use_direct:
-            self._log_info("[相机] 使用 pyrealsense2 直连 D455（绕过 ROS）")
+            # 用户显式指定直连
+            self._log_info("[相机] use_direct_camera=True，使用 pyrealsense2 直连 D455（绕过 ROS）")
+            self._camera_source = "direct"
+            self._direct_camera_running = True
+            threading.Thread(target=self._direct_camera_thread, daemon=True).start()
+        elif self._probe_direct_camera():
+            # 自动探测到直连相机
+            self._camera_source = "direct"
             self._direct_camera_running = True
             threading.Thread(target=self._direct_camera_thread, daemon=True).start()
         else:
+            # 回退到 ROS 订阅
+            self._camera_source = "ros"
             sensor_qos = QoSProfile(
                 reliability=ReliabilityPolicy.BEST_EFFORT,
                 history=HistoryPolicy.KEEP_LAST, depth=5,
             )
             self.create_subscription(Image, self._img_topic, self._image_cb, sensor_qos)
+
+        # 直连相机回退定时器：如果直连失败，自动切换到 ROS
+        self._camera_fallback_timer = self.create_timer(3.0, self._check_camera_fallback)
 
         # 手动控制持续发布
         self._manual_vx = 0.0
@@ -514,6 +529,43 @@ class WebPanelNode(Node, GraspStateMachineMixin):
             self._log_idx += 1
             self._logs.append({"idx": self._log_idx, "msg": msg, "level": level})
 
+    # --- 相机自动探测 ---
+    def _probe_direct_camera(self) -> bool:
+        """探测是否可以通过 pyrealsense2 直连相机（不启动流，仅检查设备）。"""
+        try:
+            import pyrealsense2 as rs
+            ctx = rs.context()
+            devices = ctx.query_devices()
+            if len(devices) > 0:
+                dev = devices[0]
+                name = dev.get_info(rs.camera_info.name) if dev.get_info(rs.camera_info.name) else "RealSense"
+                self._log_info(f"[相机] 自动探测到 {len(devices)} 个设备: {name}，使用直连模式")
+                return True
+            else:
+                self._log_info("[相机] 未检测到 RealSense 设备，使用 ROS 驱动")
+                return False
+        except ImportError:
+            self._log_info("[相机] pyrealsense2 未安装，使用 ROS 驱动")
+            return False
+        except Exception as e:
+            self._log_info(f"[相机] 直连探测失败({e})，使用 ROS 驱动")
+            return False
+
+    def _check_camera_fallback(self) -> None:
+        """定时检查直连相机状态，失败时回退到 ROS 订阅。"""
+        if self._camera_source != "direct":
+            self._camera_fallback_timer.cancel()
+            return
+        if self._direct_camera_failed or not self._direct_camera_running:
+            self._log_info("[相机] 直连相机已停止，回退到 ROS 驱动")
+            self._camera_source = "ros"
+            sensor_qos = QoSProfile(
+                reliability=ReliabilityPolicy.BEST_EFFORT,
+                history=HistoryPolicy.KEEP_LAST, depth=5,
+            )
+            self.create_subscription(Image, self._img_topic, self._image_cb, sensor_qos)
+            self._camera_fallback_timer.cancel()
+
     # --- 覆盖基类的 grab/putdown 以适配 Web（不需要 GUI 状态刷新）---
     def _gs_show_menu(self) -> None:
         """Web 版不弹终端菜单，通过 HTTP 请求驱动。"""
@@ -565,6 +617,8 @@ class WebPanelNode(Node, GraspStateMachineMixin):
             import pyrealsense2 as rs
         except ImportError:
             self._log_error("[相机] pyrealsense2 未安装: pip install pyrealsense2")
+            self._direct_camera_failed = True
+            self._direct_camera_running = False
             return
         self._init_direct_yolo()
         try:
@@ -596,7 +650,9 @@ class WebPanelNode(Node, GraspStateMachineMixin):
                         self._run_yolo_inference(img)
         except Exception as e:
             self._log_error(f"[相机] 直连异常: {e}")
+            self._direct_camera_failed = True
         finally:
+            self._direct_camera_running = False
             try:
                 pipe.stop()
             except Exception:
@@ -798,6 +854,7 @@ class WebPanelNode(Node, GraspStateMachineMixin):
             "distance": float(self._gs_target_distance) if self._gs_target_distance is not None else None,
             "det_count": self._det_count,
             "fps": float(self._fps),
+            "camera_source": self._camera_source,
             "camera": self._camera.status(),
             "yolo":   self._yolo.status(),
             "rgbd":   self._rgbd.status(),
