@@ -65,6 +65,39 @@ def _collect_arm_scripts():
     return [("share/" + package_name + "/arm", paths)]
 
 
+def _collect_motion_data():
+    """收集 config/motion_data/ 下所有文件，保留目录结构打包到 share/。
+
+    返回格式同 _collect_web_frontend。
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    motion_src = os.path.join(here, "config", "motion_data")
+    if not os.path.isdir(motion_src):
+        return []
+
+    share_base = "share/" + package_name + "/config/motion_data"
+    result = []
+    for root, _dirs, files in os.walk(motion_src):
+        if not files:
+            continue
+        rel = os.path.relpath(root, motion_src)
+        if rel != ".":
+            segs = rel.split(os.sep)
+            if any(s.startswith("__pycache__") or s.startswith(".") for s in segs):
+                continue
+        sub = share_base if rel == "." else share_base + "/" + rel.replace(os.sep, "/")
+        paths = []
+        for f in files:
+            if f.endswith(".pyc"):
+                continue
+            abs_path = os.path.join(root, f)
+            rel_path = os.path.relpath(abs_path, here).replace(os.sep, "/")
+            paths.append(rel_path)
+        if paths:
+            result.append((sub, paths))
+    return result
+
+
 setup(
     name=package_name,
     version="0.1.0",
@@ -74,8 +107,9 @@ setup(
         ("share/" + package_name, ["package.xml"]),
         ("share/" + package_name + "/launch", glob.glob("launch/*.launch.py")),
         ("share/" + package_name + "/config", glob.glob("config/*.yaml")),
+        ("share/" + package_name + "/config", glob.glob("config/*.json")),
         ("share/" + package_name + "/models", glob.glob("*.pt")),
-    ] + _collect_arm_scripts() + _collect_web_frontend(),
+    ] + _collect_arm_scripts() + _collect_motion_data() + _collect_web_frontend(),
     install_requires=["setuptools"],
     zip_safe=True,
     maintainer="developer",

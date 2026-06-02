@@ -1858,9 +1858,28 @@ def create_app(node: WebPanelNode) -> Flask:
     @app.route("/api/mimic/list", methods=["GET"])
     def api_mimic_list():
         """列出 config/motion_data/ 下可用的动作数据文件。"""
-        motion_dir = Path(node._gs_arm_dir).parent / "config" / "motion_data"
+        # 搜索多个候选目录：install 目录、开发源码目录
+        pkg_root = Path(node._gs_arm_dir).parent
+        candidates = [
+            pkg_root / "config" / "motion_data",  # install 或开发源码
+        ]
+        # 开发源码树：从 arm/ 向上找 src/g1_yolo_nav_py/config/motion_data
+        arm_here = Path(node._gs_arm_dir).resolve()
+        for _ in range(5):
+            cand = arm_here / "config" / "motion_data"
+            if cand.is_dir():
+                candidates.append(cand)
+                break
+            arm_here = arm_here.parent
+
+        motion_dir = None
+        for c in candidates:
+            if c.is_dir():
+                motion_dir = c
+                break
+
         motions = []
-        if motion_dir.is_dir():
+        if motion_dir and motion_dir.is_dir():
             for f in sorted(motion_dir.glob("*.json")):
                 try:
                     data = json.loads(f.read_text(encoding="utf-8"))
@@ -1881,7 +1900,19 @@ def create_app(node: WebPanelNode) -> Flask:
         if node._mimic_proc is not None and node._mimic_proc.poll() is None:
             return jsonify({"ok": False, "error": "动作模仿正在执行中"}), 400
 
-        motion_dir = Path(node._gs_arm_dir).parent / "config" / "motion_data"
+        # 查找 motion_data 目录（与 api_mimic_list 相同逻辑）
+        pkg_root = Path(node._gs_arm_dir).parent
+        motion_dir = pkg_root / "config" / "motion_data"
+        if not motion_dir.is_dir():
+            # 开发源码树回退
+            arm_here = Path(node._gs_arm_dir).resolve()
+            for _ in range(5):
+                cand = arm_here / "config" / "motion_data"
+                if cand.is_dir():
+                    motion_dir = cand
+                    break
+                arm_here = arm_here.parent
+
         data_path = motion_dir / filename
         if not data_path.is_file():
             return jsonify({"ok": False, "error": f"文件不存在: {filename}"}), 400
@@ -1953,9 +1984,18 @@ def create_app(node: WebPanelNode) -> Flask:
     @app.route("/api/mimic/image/<path:img_path>", methods=["GET"])
     def api_mimic_image(img_path):
         """提供动作数据中的参考图片。"""
-        # img_path 是相对于 motion_data 目录的路径
-        full_path = Path(node._gs_arm_dir).parent / "config" / img_path
+        # img_path 是相对于 config/ 目录的路径（如 motion_data/demo/frame_001.jpg）
+        pkg_root = Path(node._gs_arm_dir).parent
+        full_path = pkg_root / "config" / img_path
         if full_path.is_file():
+            return send_from_directory(str(full_path.parent), full_path.name)
+        # 开发源码树回退
+        arm_here = Path(node._gs_arm_dir).resolve()
+        for _ in range(5):
+            cand = arm_here / "config" / img_path
+            if cand.is_file():
+                return send_from_directory(str(cand.parent), cand.name)
+            arm_here = arm_here.parent
             return send_from_directory(str(full_path.parent), full_path.name)
         return "", 404
 
