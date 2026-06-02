@@ -1143,6 +1143,6 @@
       "hold": 1.5
     }
   ],
-  "transition_time": 1.0,
+  "transition_time": 2.0,
   "loop": false
 }
