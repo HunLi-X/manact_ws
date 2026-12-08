@@ -40,6 +40,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
 WORKDIR /root/g1act_ws/manact_ws
 
 # ROS2 / 视觉 / DDS 系统依赖。unitree_sdk2py 由宿主机挂载（非 PyPI 包）。
+# RealSense 内核驱动需在宿主机安装（容器共享内核，DKMS 装了无效）；
+# ros-foxy-realsense2-camera 已提供运行时库，无需 Intel 官方源里的 librealsense2-dev/dkms。
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3-pip \
         python3-colcon-common-extensions \
@@ -47,8 +49,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-foxy-cv-bridge \
         ros-foxy-realsense2-camera \
         ros-foxy-nav2-bringup \
-        librealsense2-dev \
-        librealsense2-dkms \
         python3-opencv \
         python3-numpy \
         unzip \
