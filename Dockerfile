@@ -55,6 +55,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./
+# Ultralytics 的默认依赖会拉 CUDA 版 PyTorch（torch + 约 2.6GB 的 nvidia-* 库），
+# 但容器不映射 NVIDIA GPU，这套库完全用不上，是镜像膨胀到 3.9G 的主因。
+# 先从 CPU 专用源锁定 CPU 版，下一步装 requirements.txt 时依赖已满足，不会再拉 CUDA 版。
+RUN pip3 install --no-cache-dir --timeout 120 --retries 10 \
+        --index-url https://download.pytorch.org/whl/cpu \
+        torch==2.4.1+cpu torchvision==0.19.1+cpu
 RUN pip3 install --no-cache-dir --timeout 120 --retries 10 -r requirements.txt
 
 # 项目源码；模型权重 (*.pt) 被 .gitignore 排除，需在运行时挂载。
