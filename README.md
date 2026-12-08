@@ -30,6 +30,47 @@
 <p>让 G1 看见世界，走向目标，伸出双手。</p>
 </div><br>
 
+## 容器化 / 制品（Docker）
+
+本项目可打成 Docker 镜像推送到 CNB Docker 制品库，提供两个 target：
+
+| target | 用途 | 依赖 |
+|---|---|---|
+| `mock` | 纯 Flask 前端预览，零 ROS2 依赖 | 仅 `requirements.txt` |
+| `robot` | 真机完整环境（ROS2 Foxy + 视觉 + unitree SDK） | 需映射宿主机硬件 |
+
+**本地构建与运行**
+
+```bash
+# 前端 mock（任意机器可直接跑）
+docker build --target mock -t g1-navgrasp:mock .
+docker run --rm -p 8080:8080 g1-navgrasp:mock
+# 浏览器打开 http://localhost:8080
+
+# 真机完整镜像
+docker build --target robot -t g1-navgrasp:robot .
+docker compose --profile robot up web-robot
+```
+
+**CI 自动推送到 CNB 制品库**
+
+`main` 分支 push 时，`.cnb.yml` 里的 Docker 流水线会把两个 target 构建并推送到：
+
+- `docker.cnb.cool/1255027942/cloud/manact_ws/web-mock:latest`
+- `docker.cnb.cool/1255027942/cloud/manact_ws/web-robot:latest`
+
+登录制品库：`docker login docker.cnb.cool -u cnb -p ${CNB_TOKEN}`
+
+**真机运行注意事项**
+
+- `--network host`：DDS 通信必须走机器人指定网卡
+- RealSense USB：`--device /dev/bus/usb`（compose 已配置）
+- DDS 网卡：`NETWORK_INTERFACE` / `CYCLONEDDS_HOME` 按实际环境设置
+- 模型权重（`*.pt`，被 `.gitignore` 排除）与 `unitree_sdk2py`（非 PyPI 包）需在运行时挂载或构建时通过 `UNITREE_SDK2PY_SRC` 打入
+- Robot 镜像不适合在 CI 上完整编译 ROS2 包；照 `docker-compose.yml` 的示例在目标硬件上重新 `colcon build`
+
+**Code Wiki**：打 Tag 时 `.cnb.yml` 的 `tag_push` 流水线会用 `cnbcool/codewiki` 自动生成文档并入库到本仓库知识库；也可在 Issue/PR 里召唤 `npc/codewiki` 按需生成。
+
 ## 项目介绍
 
 宇树 G1 人形机器人 **YOLO 目标识别与路径规划导航** 工作空间。基于 ROS2 Foxy + Python，实现实时目标检测、3D 空间定位与自主导航接近目标。

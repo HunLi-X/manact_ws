@@ -1,0 +1,82 @@
+# syntax=docker/dockerfile:1
+
+# =============================================================================
+# G1 NavGrasp 容器镜像
+#
+# 两个 target：
+#   mock   — 纯 Flask 前端预览（零 ROS2 依赖），可独立运行
+#   robot  — 真机完整环境（ROS2 Foxy + 视觉 + unitree SDK），需映射宿主机硬件
+#
+# 构建：
+#   docker build --target mock   -t g1-navgrasp:mock .
+#   docker build --target robot  -t g1-navgrasp:robot .
+# 运行见 README「容器化 / 制品」与 docker-compose.yml。
+# =============================================================================
+
+ARG ROS_IMAGE=osrf/ros:foxy-desktop
+
+# ---------- 阶段 1：前端 mock（轻量，零 ROS2） ----------
+FROM python:3.8-slim AS mock
+
+ENV PYTHONUNBUFFERED=1 \
+    DEV_HOST=0.0.0.0 \
+    DEV_PORT=8080
+
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir flask pillow
+
+COPY src/web_frontend ./web_frontend
+EXPOSE 8080
+CMD ["python", "web_frontend/dev_server.py"]
+
+# ---------- 阶段 2：真机完整环境 ----------
+FROM ${ROS_IMAGE} AS robot
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+
+WORKDIR /root/g1act_ws/manact_ws
+
+# ROS2 / 视觉 / DDS 系统依赖。unitree_sdk2py 由宿主机挂载（非 PyPI 包）。
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3-pip \
+        python3-colcon-common-extensions \
+        ros-foxy-vision-msgs \
+        ros-foxy-cv-bridge \
+        ros-foxy-realsense2-camera \
+        ros-foxy-nav2-bringup \
+        librealsense2-dev \
+        librealsense2-dkms \
+        python3-opencv \
+        python3-numpy \
+        unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt ./
+RUN pip3 install --no-cache-dir -r requirements.txt
+
+# 项目源码；模型权重 (*.pt) 被 .gitignore 排除，需在运行时挂载。
+COPY src ./src
+
+# 可选：unitree_sdk2py 不在 PyPI 上，用构建参数从本地目录拷贝进镜像。
+#   docker build --target robot --build-arg UNITREE_SDK2PY_SRC=/path/to/unitree_sdk2py ...
+# 不传则运行时挂载宿主机的 SDK 目录（见 docker-compose.yml）。
+ARG UNITREE_SDK2PY_SRC=
+COPY ${UNITREE_SDK2PY_SRC:--/dev/null} /tmp/unitree_sdk2py_placeholder
+RUN if [ -d /tmp/unitree_sdk2py_placeholder ]; then \
+        mv /tmp/unitree_sdk2py_placeholder /root/unitree_sdk2py && \
+        pip3 install --no-cache-dir /root/unitree_sdk2py; \
+    else \
+        echo "unitree_sdk2py not baked in; mount it at runtime via PYTHONPATH"; \
+    fi
+
+# 编译 ROS2 包（失败不阻断镜像构建，便于在无目标架构的 CI 上出镜像）。
+RUN colcon build --packages-select g1_yolo_nav_py || \
+    echo "WARNING: colcon build failed; re-run inside container on target hardware"
+
+EXPOSE 8080
+# 真机运行必须映射：--network host、RealSense USB、DDS 网卡与模型目录。
+# 示例见 docker-compose.yml 与 README。
+CMD ["/bin/bash", "-lc", "source /opt/ros/foxy/setup.bash && source install/setup.bash && ros2 run g1_yolo_nav_py web_panel"]
