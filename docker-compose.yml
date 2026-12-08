@@ -1,0 +1,53 @@
+# G1 NavGrasp 容器运行示例
+#
+# 前端 mock（零硬件依赖，可直接在任意机器跑）：
+#   docker compose --profile mock up web-mock
+#
+# 真机完整镜像（需在机器人上、按实际网卡/USB/模型路径调整）：
+#   docker compose --profile robot up web-robot
+#
+# 镜像默认从 CNB Docker 制品库拉取；本地构建见 Dockerfile 顶部注释。
+
+services:
+  web-mock:
+    profiles: ["mock"]
+    image: ${CNB_DOCKER_IMAGE_MOCK:-docker.cnb.cool/1255027942/cloud/manact_ws/web-mock:latest}
+    build:
+      context: .
+      target: mock
+    ports:
+      - "${DEV_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  web-robot:
+    profiles: ["robot"]
+    image: ${CNB_DOCKER_IMAGE_ROBOT:-docker.cnb.cool/1255027942/cloud/manact_ws/web-robot:latest}
+    build:
+      context: .
+      target: robot
+      args:
+        # 可选：从宿主机本地源码把 unitree_sdk2py 打进镜像
+        UNITREE_SDK2PY_SRC: ${UNITREE_SDK2PY_SRC:-}
+    # DDS 走机器人指定网卡，必须 host 网络
+    network_mode: host
+    # RealSense D455 USB 设备；按实际 /dev/video* 调整
+    devices:
+      - /dev/bus/usb:/dev/bus/usb
+      - /dev/dri:/dev/dri
+    shm_size: 2gb
+    environment:
+      # host 网络下 Flask 直接监听 0.0.0.0:8080
+      DEV_HOST: 0.0.0.0
+      DEV_PORT: 8080
+      # DDS 隔离：由 _dds_compat 读取，指定 unitree SDK 使用的网卡
+      NETWORK_INTERFACE: ${NETWORK_INTERFACE:-enp4s0}
+      CYCLONEDDS_HOME: ${CYCLONEDDS_HOME:-/opt/unitree_robotics/lib}
+      # 宿主机 unitree_sdk2py 路径（镜像未内置时）
+      PYTHONPATH: ${UNITREE_SDK2PY_PATH:-/root/unitree_sdk2py}
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+    volumes:
+      # 模型权重（被 .gitignore 排除，不在镜像内）
+      - ${MODEL_DIR:-./models}:/root/g1act_ws/manact_ws/src/g1_yolo_nav_py/models:ro
+      # 宿主机 unitree SDK（未打进镜像时挂载）
+      - ${UNITREE_SDK2PY_PATH:-./unitree_sdk2py}:/root/unitree_sdk2py:ro
+    restart: unless-stopped

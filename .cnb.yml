@@ -1,4 +1,4 @@
-# 触发器：推送到主分支
+# 触发器：推送到主分支 / 打 Tag
 main: #分支
   push: #有提交时
     - stages: #启动流水线
@@ -7,6 +7,22 @@ main: #分支
           settings: #知识库设置
             embedding_model: hunyuan #知识库使用的基础模型
             include: "**/**.md" #知识库包含的文件类型
+    # Docker 制品：push 到 main 时构建并推送 mock（轻量前端）与 robot（真机完整）镜像
+    - services:
+        - docker
+      stages:
+        - name: login docker registry
+          script: echo "${CNB_TOKEN}" | docker login "${CNB_DOCKER_REGISTRY}" -u "${CNB_TOKEN_USER_NAME}" --password-stdin
+        - name: build and push web-mock
+          script: |
+            IMAGE="${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}/web-mock:latest"
+            docker build --target mock -t "${IMAGE}" .
+            docker push "${IMAGE}"
+        - name: build and push web-robot
+          script: |
+            IMAGE="${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}/web-robot:latest"
+            docker build --target robot -t "${IMAGE}" .
+            docker push "${IMAGE}"
     - imports: https://cnb.cool/1255027942/key/-/blob/main/github.yml
       stages:
        #同步到 GitHub 仓库
@@ -17,3 +33,16 @@ main: #分支
             auth_type: https
             username: ${GIT_USERNAME}
             password: ${GIT_ACCESS_TOKEN}
+
+$: # 仓库级事件（与分支无关）
+  tag_push: # 打 Tag 时生成 Code Wiki，避免频繁生成
+    - docker:
+        image: cnbcool/codewiki:latest
+      stages:
+        - name: generate codewiki
+          timeout: 10h
+          settings:
+            git_doc_dir: /data/codewiki/${CNB_REPO_SLUG}
+            # 知识库入库默认开启，生成的 Wiki 自动同步到仓库知识库
+            knowledge_enabled: true
+            knowledge_embedding_model: hunyuan

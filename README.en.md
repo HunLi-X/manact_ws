@@ -31,6 +31,47 @@ English | [简体中文](README.md)
 <p>Let G1 see the world, walk to the target, and reach out.</p>
 </div><br>
 
+## Containerized Artifacts (Docker)
+
+This project can be built as Docker images and pushed to the CNB Docker registry. Two targets:
+
+| target | Purpose | Dependencies |
+|---|---|---|
+| `mock` | Pure Flask frontend preview, zero ROS2 dependency | `requirements.txt` only |
+| `robot` | Full on-robot environment (ROS2 Foxy + vision + unitree SDK) | requires host hardware mapping |
+
+**Build and run locally**
+
+```bash
+# Frontend mock (runs anywhere)
+docker build --target mock -t g1-navgrasp:mock .
+docker run --rm -p 8080:8080 g1-navgrasp:mock
+# open http://localhost:8080
+
+# Full robot image
+docker build --target robot -t g1-navgrasp:robot .
+docker compose --profile robot up web-robot
+```
+
+**CI push to CNB registry**
+
+On every push to `main`, the Docker pipeline in `.cnb.yml` builds and pushes both targets to:
+
+- `docker.cnb.cool/1255027942/cloud/manact_ws/web-mock:latest`
+- `docker.cnb.cool/1255027942/cloud/manact_ws/web-robot:latest`
+
+Login: `docker login docker.cnb.cool -u cnb -p ${CNB_TOKEN}`
+
+**On-robot notes**
+
+- `--network host`: DDS must use the robot's dedicated NIC
+- RealSense USB: `--device /dev/bus/usb` (already in compose)
+- DDS NIC: set `NETWORK_INTERFACE` / `CYCLONEDDS_HOME` to match your setup
+- Model weights (`*.pt`, gitignored) and `unitree_sdk2py` (not on PyPI) must be mounted at runtime or baked via `UNITREE_SDK2PY_SRC`
+- The robot image is not expected to compile ROS2 packages in CI; re-run `colcon build` on the target hardware
+
+**Code Wiki**: tagging a release triggers the `tag_push` pipeline in `.cnb.yml` to generate docs with `cnbcool/codewiki` and index them into the repo knowledge base. You can also summon `npc/codewiki` in an Issue/PR for on-demand generation.
+
 ## Introduction
 
 Unitree G1 humanoid robot **YOLO object detection and path planning navigation** workspace. Built on ROS2 Foxy + Python, featuring real-time object detection, 3D spatial localization, and autonomous navigation.
