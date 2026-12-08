@@ -55,7 +55,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./
-RUN pip3 install --no-cache-dir -r requirements.txt
+RUN pip3 install --no-cache-dir --timeout 120 --retries 10 -r requirements.txt
 
 # 项目源码；模型权重 (*.pt) 被 .gitignore 排除，需在运行时挂载。
 COPY src ./src
