@@ -64,9 +64,8 @@ COPY src ./src
 #   docker build --target robot --build-arg UNITREE_SDK2PY_SRC=/path/to/unitree_sdk2py ...
 # 不传则运行时挂载宿主机的 SDK 目录（见 docker-compose.yml）。
 ARG UNITREE_SDK2PY_SRC=
-COPY ${UNITREE_SDK2PY_SRC:--/dev/null} /tmp/unitree_sdk2py_placeholder
-RUN if [ -d /tmp/unitree_sdk2py_placeholder ]; then \
-        mv /tmp/unitree_sdk2py_placeholder /root/unitree_sdk2py && \
+RUN if [ -n "${UNITREE_SDK2PY_SRC}" ]; then \
+        cp -r "${UNITREE_SDK2PY_SRC}" /root/unitree_sdk2py && \
         pip3 install --no-cache-dir /root/unitree_sdk2py; \
     else \
         echo "unitree_sdk2py not baked in; mount it at runtime via PYTHONPATH"; \
