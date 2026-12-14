@@ -22,6 +22,8 @@ main: #分支
             docker build --target mock -t "${IMAGE}" .
             docker push "${IMAGE}"
         - name: build and push web-robot
+          # torch CPU whl 约 195MB，下载期间 pip 无输出，放宽默认 10min 无输出超时
+          timeout: 30m
           script: |
             IMAGE="${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}/web-robot:latest"
             docker build --target robot -t "${IMAGE}" .

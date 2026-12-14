@@ -15,7 +15,8 @@ push_url="https://${CNB_TOKEN_USER_NAME}:${CNB_TOKEN}@${CNB_WEB_HOST}/${CNB_REPO
 
 # 以远端最新 Tag 为准，避免本地引用过期导致版本号回退
 git fetch --tags "$push_url" >/dev/null 2>&1 || true
-latest="$(git tag -l | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -n1)"
+# 无 Tag 时 grep 返回 1，pipefail 下会让整条命令替换失败并静默退出；兜住后交给下方默认值处理
+latest="$(git tag -l | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -n1 || true)"
 [ -n "$latest" ] || latest="0.0.0"
 
 major="$(echo "$latest" | cut -d. -f1)"
