@@ -193,9 +193,22 @@ class ControlPanelNode(Node, GraspStateMachineMixin):
             except Exception:
                 pass
 
+    def _apply_window_icon(self):
+        """给窗口设置项目图标（找不到图标文件时静默跳过）。"""
+        try:
+            from ament_index_python.packages import get_package_share_directory
+            icon = Path(get_package_share_directory("g1_yolo_nav_py")) / \
+                "web_frontend" / "assets" / "apple-touch-icon.png"
+            if icon.is_file():
+                self._icon_img = ImageTk.PhotoImage(file=str(icon))
+                self.root.iconphoto(True, self._icon_img)
+        except Exception:
+            pass
+
     def _build_gui(self):
         self.root = tk.Tk()
         self.root.title("G1 NavGrasp 控制面板")
+        self._apply_window_icon()
         self.root.configure(bg=_BG_DEEP)
         self.root.geometry("920x660")
         self.root.minsize(720, 520)

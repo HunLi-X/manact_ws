@@ -2,6 +2,8 @@ English | [简体中文](README.md)
 
 
 <div align="center">
+<img src="assets/icon/g1-navgrasp-icon-512.png" alt="G1 NavGrasp" width="180" height="180" />
+
 <h1>G1 NavGrasp</h1>
 
 [![ROS2 Foxy](https://img.shields.io/badge/ROS2-Foxy-blue)](https://docs.ros.org/en/foxy/)
@@ -155,9 +157,11 @@ g1act_ws/
 ├── README.md               # Documentation (Chinese)
 ├── README.en.md           # Documentation (English)
 ├── requirements.txt        # Python dependencies
+├── assets/icon/           # Project icon (SVG source + PNG sizes + favicon.ico)
 ├── src/
 │   ├── web_frontend/      # Web frontend (HTML/CSS/JS + dev server)
 │   │   ├── index.html         # Main page (7 views)
+│   │   ├── assets/            # favicon / logo / manifest
 │   │   ├── css/style.css      # Stylesheet
 │   │   ├── js/app.js          # Frontend logic
 │   │   └── dev_server.py      # Mock backend (no ROS2)

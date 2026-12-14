@@ -1,0 +1,28 @@
+{
+  "name": "G1 NavGrasp · Web 控制面板",
+  "short_name": "G1 NavGrasp",
+  "description": "宇树 G1 人形机器人 YOLO 目标识别与视觉导航抓取控制面板",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1E88E5",
+  "icons": [
+    {
+      "src": "/static/assets/favicon-32x32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/assets/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/assets/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -230,15 +230,12 @@ html, body {
 
 .brand-logo {
   width: 40px; height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #F97316 0%, #EA580C 100%);
-  color: white;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 800; font-size: 14px;
-  letter-spacing: 0.5px;
-  box-shadow:
-    inset 1px 1px 1px rgba(255, 255, 255, 0.4),
-    0 4px 14px rgba(249, 115, 22, 0.4);
+  border-radius: 50%;
+  background: transparent;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(30, 136, 229, 0.35);
 }
 
 .brand-text .brand-title { font-weight: 700; color: #0F172A; font-size: 15px; line-height: 1.2; }
