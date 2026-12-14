@@ -1,0 +1,8 @@
+branch:
+  - buttons:
+      - name: 发版 · 中版本 +0.1.0
+        description: 手动打中版本 Tag，Patch 归零
+        event: web_trigger_tag_minor
+      - name: 发版 · 大版本 +1.0.0
+        description: 手动打大版本 Tag，Minor 与 Patch 归零，并触发 Code Wiki 更新
+        event: web_trigger_tag_major

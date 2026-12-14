@@ -1,6 +1,9 @@
-# 触发器：推送到主分支 / 打 Tag
+# 触发器：推送到主分支 / 打 Tag / 手动发版按钮
 main: #分支
   push: #有提交时
+    - stages: # 每次提交自动生成小版本 Tag（x.y.z -> x.y.z+1，即 +0.0.1）
+        - name: bump patch tag
+          script: bash .ci/version.sh patch
     - stages: #启动流水线
         - name: build knowledge base #名字
           image: cnbcool/knowledge-base #知识库插件
@@ -40,9 +43,23 @@ $: # 仓库级事件（与分支无关）
         image: cnbcool/codewiki:latest
       stages:
         - name: generate codewiki
+          # 只在大版本（x.0.0）更新 Wiki；补丁版与中版本跳过
+          if: |
+            version="${CNB_BRANCH#v}"
+            # 仅大版本 x.0.0 触发；x=0 或 minor/patch 非 0 跳过
+            echo "$version" | grep -Eq "^[1-9][0-9]*\.0\.0$"
           timeout: 10h
           settings:
             git_doc_dir: /data/codewiki/${CNB_REPO_SLUG}
             # 知识库入库默认开启，生成的 Wiki 自动同步到仓库知识库
             knowledge_enabled: true
             knowledge_embedding_model: hunyuan
+  web_trigger_tag_minor:
+    - stages:
+        - name: bump minor tag
+          script: bash .ci/version.sh minor
+
+  web_trigger_tag_major:
+    - stages:
+        - name: bump major tag
+          script: bash .ci/version.sh major
