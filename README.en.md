@@ -57,10 +57,12 @@ docker compose --profile robot up web-robot
 
 **CI push to CNB registry**
 
-On every push to `main`, the Docker pipeline in `.cnb.yml` builds and pushes both targets to:
+On a tag push (`tag_push`), the release pipeline in `.cnb.yml` builds and pushes both targets:
 
-- `docker.cnb.cool/1255027942/cloud/manact_ws/web-mock:latest`
-- `docker.cnb.cool/1255027942/cloud/manact_ws/web-robot:latest`
+- `docker.cnb.cool/1255027942/cloud/manact_ws/web-mock:X.Y.Z` and `:latest`
+- `docker.cnb.cool/1255027942/cloud/manact_ws/web-robot:X.Y.Z` and `:latest`
+
+The version is injected via `--build-arg APP_VERSION`; the web footer reads it from `/api/version`.
 
 Login: `docker login docker.cnb.cool -u cnb -p ${CNB_TOKEN}`
 
@@ -72,7 +74,26 @@ Login: `docker login docker.cnb.cool -u cnb -p ${CNB_TOKEN}`
 - Model weights (`*.pt`, gitignored) and `unitree_sdk2py` (not on PyPI) must be mounted at runtime or baked via `UNITREE_SDK2PY_SRC`
 - The robot image is not expected to compile ROS2 packages in CI; re-run `colcon build` on the target hardware
 
-**Code Wiki**: tagging a release triggers the `tag_push` pipeline in `.cnb.yml` to generate docs with `cnbcool/codewiki` and index them into the repo knowledge base. You can also summon `npc/codewiki` in an Issue/PR for on-demand generation.
+**Code Wiki**: a major tag (`X.0.0`) triggers the `tag_push` pipeline in `.cnb.yml` to generate docs with `cnbcool/codewiki` and index them into the repo knowledge base. You can also summon `npc/codewiki` in an Issue/PR for on-demand generation.
+
+## Versioning and release
+
+The tag name is the single source of truth for the version. See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) (Chinese).
+
+```
+push to main
+  └─ auto tag: tag X.Y.Z from Conventional Commits (tag only)
+       └─ tag_push: validate tag → changelog → create Release → build & push images (major tags also rebuild CodeWiki)
+manual tag (minor / major) ──┘
+```
+
+| Commit | Bump |
+| --- | --- |
+| breaking change (`BREAKING CHANGE` / `!`) | major (+1.0.0) |
+| `feat` | minor (+0.1.0) |
+| `fix` / `perf` / others | patch (+0.0.1) |
+
+Manual bump: `git tag 0.2.0 && git push origin 0.2.0` (a major tag such as `1.0.0` also rebuilds CodeWiki).
 
 ## Introduction
 

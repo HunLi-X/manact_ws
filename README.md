@@ -56,10 +56,12 @@ docker compose --profile robot up web-robot
 
 **CI 自动推送到 CNB 制品库**
 
-`main` 分支 push 时，`.cnb.yml` 里的 Docker 流水线会把两个 target 构建并推送到：
+推送 Tag 时（`tag_push`），`.cnb.yml` 的发布流水线把两个 target 构建并推送：
 
-- `docker.cnb.cool/1255027942/cloud/manact_ws/web-mock:latest`
-- `docker.cnb.cool/1255027942/cloud/manact_ws/web-robot:latest`
+- `docker.cnb.cool/1255027942/cloud/manact_ws/web-mock:X.Y.Z` 与 `:latest`
+- `docker.cnb.cool/1255027942/cloud/manact_ws/web-robot:X.Y.Z` 与 `:latest`
+
+镜像里的版本号通过 `--build-arg APP_VERSION` 注入，前端页脚从 `/api/version` 读取。
 
 登录制品库：`docker login docker.cnb.cool -u cnb -p ${CNB_TOKEN}`
 
@@ -71,7 +73,26 @@ docker compose --profile robot up web-robot
 - 模型权重（`*.pt`，被 `.gitignore` 排除）与 `unitree_sdk2py`（非 PyPI 包）需在运行时挂载或构建时通过 `UNITREE_SDK2PY_SRC` 打入
 - Robot 镜像不适合在 CI 上完整编译 ROS2 包；照 `docker-compose.yml` 的示例在目标硬件上重新 `colcon build`
 
-**Code Wiki**：打 Tag 时 `.cnb.yml` 的 `tag_push` 流水线会用 `cnbcool/codewiki` 自动生成文档并入库到本仓库知识库；也可在 Issue/PR 里召唤 `npc/codewiki` 按需生成。
+**Code Wiki**：大版本 Tag（`X.0.0`）时 `.cnb.yml` 的 `tag_push` 流水线会用 `cnbcool/codewiki` 自动生成文档并入库到本仓库知识库；也可在 Issue/PR 里召唤 `npc/codewiki` 按需生成。
+
+## 版本与发布
+
+版本号只有一个来源：**Tag 名**。规范见 [docs/CONVENTIONS.md](docs/CONVENTIONS.md)。
+
+```
+提交到 main（push）
+  └─ auto tag：按 Conventional Commits 规则打 Tag（X.Y.Z），只打 Tag
+       └─ tag_push：校验 Tag → changelog → 创建 Release → 构建并推送镜像（大版本额外重建 CodeWiki）
+手动打 Tag（中版本 / 大版本）──┘
+```
+
+| 提交 | 升版 |
+| --- | --- |
+| 破坏性变更（`BREAKING CHANGE` / `!`） | major（+1.0.0） |
+| `feat` | minor（+0.1.0） |
+| `fix` / `perf` 及其它 | patch（+0.0.1） |
+
+手工升版：`git tag 0.2.0 && git push origin 0.2.0`（大版本 `1.0.0` 会额外重建 CodeWiki）。
 
 ## 项目介绍
 

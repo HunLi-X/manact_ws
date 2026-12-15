@@ -1584,6 +1584,11 @@ def create_app(node: WebPanelNode) -> Flask:
         since = int(request.args.get("since", 0))
         return jsonify(node.get_state_snapshot(since))
 
+    @app.route("/api/version")
+    def api_version():
+        # 版本由镜像 APP_VERSION 环境变量注入（CI 用 Tag 名注入）
+        return jsonify({"version": os.environ.get("APP_VERSION") or "dev"})
+
     @app.route("/api/config", methods=["GET"])
     def api_config_get():
         return jsonify({
