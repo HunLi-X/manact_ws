@@ -14,13 +14,17 @@
 # =============================================================================
 
 ARG ROS_IMAGE=osrf/ros:foxy-desktop
+# 版本号由 CI 通过 --build-arg APP_VERSION=<Tag 去掉 v> 注入，源码里不写版本数字
+ARG APP_VERSION=dev
 
 # ---------- 阶段 1：前端 mock（轻量，零 ROS2） ----------
 FROM python:3.8-slim AS mock
 
+ARG APP_VERSION
 ENV PYTHONUNBUFFERED=1 \
     DEV_HOST=0.0.0.0 \
-    DEV_PORT=8080
+    DEV_PORT=8080 \
+    APP_VERSION=${APP_VERSION}
 
 WORKDIR /app
 COPY requirements.txt ./
@@ -33,9 +37,11 @@ CMD ["python", "web_frontend/dev_server.py"]
 # ---------- 阶段 2：真机完整环境 ----------
 FROM ${ROS_IMAGE} AS robot
 
+ARG APP_VERSION
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
-    RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+    RMW_IMPLEMENTATION=rmw_cyclonedds_cpp \
+    APP_VERSION=${APP_VERSION}
 
 WORKDIR /root/g1act_ws/manact_ws
 

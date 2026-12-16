@@ -489,6 +489,17 @@ async function pollState() {
   }
 }
 
+// 页脚版本号：来自 /api/version（镜像 APP_VERSION 环境变量 = Tag 名），不在前端写死
+async function loadVersion() {
+  try {
+    const r = await fetch('/api/version');
+    if (!r.ok) return;
+    const v = (await r.json()).version;
+    if (v) setTxt('footer-version', v);
+  } catch (e) { /* 拿不到就保留占位文本 */ }
+}
+loadVersion();
+
 // 连接指示器（侧边栏底部）
 function updateConnIndicator(ok, isMock = false) {
   const label = document.getElementById('conn-label');
